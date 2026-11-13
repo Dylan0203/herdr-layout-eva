@@ -19,7 +19,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
 - `mods/`: the eleven mods the layout draws with. Eight are cloned from Herdr's shipped mods, with behavior unchanged and only the look replaced; `eva-launch`, `eva-toast` and `eva-switch` are new.
   - `eva-chrome`: the command deck with its agent counts, native animated signal field (`command.js`) and 機体状態 HOST panel (`machine.js`, with `host.ps1` on Windows), the daily update check (`update.js`, with the installed version in `version.js`), sidebar brand row and local clock. It also holds `wallpaper.png`.
   - `eva-spaces`: 作業区画 SPACES, with branch, ahead/behind and a status label.
-  - `eva-agents`: 稼働体 AGENTS cards, with the SYNC RATE gauge (`sync.js`, with `win.ps1` on Windows). The readout uses the Digital-7 Mono font in `fonts/`, by Sizenko Alexander of [Style-7](http://www.styleseven.com), freeware for non-commercial use.
+  - `eva-agents`: 稼働体 AGENTS cards, with the SYNC RATE gauge (`sync.js`, with `win.ps1` on Windows). The readout uses the Digital-7 Mono font in `fonts/`, by Sizenko Alexander of [Style-7](http://www.styleseven.com), freeware for non-commercial use. Beside it sits a subset of Shippori Mincho by the [Shippori Mincho Project Authors](https://github.com/fontdasu/ShipporiMincho) (SIL OFL, with `OFL.txt`), which the titles use on every system but macOS.
   - `eva-tabs`: the tab bar.
   - `eva-pane`: the slanted pane header.
   - `eva-status`: the status bar, with the agent count, NEEDS YOU and the MOTION toggle. MOTION off stills every animation: the signal field and the warning blink.
@@ -31,7 +31,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
 ## Requirements
 
 - herdr-app 0.1.16 or newer. `eva-spaces` stops folder watches with 0.1.16's `cancel()`, and `eva-toast` needs 0.1.15's layout `toast` field. A pane name given with Rename shows in the pane header from 0.1.17. The mods are clones of Herdr's shipped mods, so a later Herdr may need its changes merged in.
-- macOS, or Windows 11 (the Windows paths were written and tried there only, from PowerShell and fish (Cygwin) terminals). The Mincho titles use Hiragino Mincho ProN, which ships only with macOS; on other systems they fall back to another font. Windows support is community-maintained; it isn't tested by the author.
+- macOS, or Windows 11 (the Windows paths were written and tried there only, from PowerShell and fish (Cygwin) terminals). The titles use Hiragino Mincho ProN on macOS and the bundled Shippori Mincho everywhere else. Windows support is community-maintained; it isn't tested by the author.
 - For SYNC RATE on macOS: `sqlite3` and `jq` on PATH (both ship with macOS). On Windows: Windows PowerShell 5.1, which ships with Windows.
 
 ## Install

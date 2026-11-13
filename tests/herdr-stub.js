@@ -5,3 +5,4 @@ export const readTextFile = async () => null;
 export const notify = () => {};
 export const nextCommand = () => new Promise(() => {});
 export const settings = () => ({});
+export const window = () => null;

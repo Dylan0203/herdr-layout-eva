@@ -1,7 +1,7 @@
 // Shared EVA look. Each eva-* mod carries its own copy: mods load modules
 // only from their own folder. Edit one, then copy it to the others.
 import { div, PathBuilder, Background } from "gpui-kit";
-import { shared, setShared, settings } from "herdr";
+import { shared, setShared, settings, window } from "herdr";
 
 export const C = {
   ink: "#0a0a0a",
@@ -18,7 +18,8 @@ export const C = {
   // Text on a selected plate.
   lilac: "#e6dcf5",
 };
-export const MINCHO = "Hiragino Mincho ProN";
+// Hiragino ships only with macOS, and font_family takes one name, not a list.
+export const MINCHO = window()?.platform === "macos" ? "Hiragino Mincho ProN" : "Shippori Mincho";
 export const MONO = "JetBrains Mono";
 
 // What each agent status reads as on screen.
