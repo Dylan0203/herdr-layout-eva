@@ -1,12 +1,15 @@
 // Once a day, asks GitHub for this layout's latest release and posts one 通報 toast
 // per newer version. Click opens the releases page. Silent offline, rate-limited or
 // on bad JSON. Off with `"updates": false` in the command deck block's props.
-import { exec, notify, nextCommand } from "herdr";
+import { exec, notify, nextCommand, window } from "herdr";
 import { VERSION } from "./version.js";
 
 const REPO = "Dylan0203/herdr-layout-eva";
 const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const RELEASES = `https://github.com/${REPO}/releases`;
+// `open` is macOS's. On Windows cmd's `start` opens the URL (its empty "" is the window title).
+const openUrl = (url) =>
+  window()?.platform === "windows" ? exec("cmd", ["/c", "start", "", url]) : exec("open", [url]);
 export const DAY = 24 * 3600000;
 const HOUR = 3600000;
 const SETTLE = 60000;
@@ -64,7 +67,7 @@ export function startUpdates(cx) {
   cx.spawn(async () => {
     for (;;) {
       if ((await nextCommand()) === "releases")
-        await exec("open", [RELEASES]).catch(() => {});
+        await openUrl(RELEASES).catch(() => {});
     }
   });
 }
