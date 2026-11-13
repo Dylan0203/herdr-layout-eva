@@ -2,7 +2,7 @@
 
 ![herdr-layout-eva: a late-90s command-center HUD for herdr-app](preview.png)
 
-A late-90s command-center HUD layout for [herdr-app](https://herdr.dev). It has purple cut-corner plates, orange for whatever is selected, heavy Mincho kanji titles and large seven-segment readouts. A command deck above the terminals holds live agent counts and an orange/purple signal field; click the field to hold it still. Beside it, 機体状態 HOST reads out the Mac itself: CPU, memory, network, thermal state and power, including how many watts are going into the battery while it charges. Its top strip is a warning light: a thin red rule normally, solid red when an agent needs you. Red is kept for warnings only. Terminals are about 80% opaque, so the topo map shows faintly behind them. Agents show up as HUD cards with a **SYNC RATE**, the percent of their context window still free. Claude Code cards also show 圧縮, how many times the session has compacted, 記録, its transcript size, and the session's Claude Code version, orange when the installed `claude` is newer and the session needs a restart to pick it up. A new agent opens with a full-window 作戦開始 card, and switching space or agent flashes a 区画移行 / 接続切替 card at the top. A blocked agent turns into a blinking hazard frame. Notifications come up with a kanji plate: 警告 when an agent needs you, 通報 when one finished.
+A late-90s command-center HUD layout for [herdr-app](https://herdr.dev). It has purple cut-corner plates, orange for whatever is selected, heavy Mincho kanji titles and large seven-segment readouts. A command deck above the terminals holds live agent counts and an orange/purple signal field; click the field to hold it still. Beside it, 機体状態 HOST reads out the computer itself: CPU, memory, network, thermal state and power, including how many watts are going into the battery while it charges. Its top strip is a warning light: a thin red rule normally, solid red when an agent needs you. Red is kept for warnings only. Terminals are about 80% opaque, so the topo map shows faintly behind them. Agents show up as HUD cards with a **SYNC RATE**, the percent of their context window still free. Claude Code cards also show 圧縮, how many times the session has compacted, 記録, its transcript size, and the session's Claude Code version, orange when the installed `claude` is newer and the session needs a restart to pick it up. A new agent opens with a full-window 作戦開始 card, and switching space or agent flashes a 区画移行 / 接続切替 card at the top. A blocked agent turns into a blinking hazard frame. Notifications come up with a kanji plate: 警告 when an agent needs you, 通報 when one finished.
 
 ![EVA HUD](screenshot.png)
 
@@ -17,7 +17,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
 - `layouts/eva.json`: the layout, with `layouts/eva.png` as its preview in Settings → Look.
 - `themes/eva.json`: the theme. Near-black terminals with purple, orange and green ANSI colors. Herdr's own palette, picker and menus pick it up too.
 - `mods/`: the eleven mods the layout draws with. Eight are cloned from Herdr's shipped mods, with behavior unchanged and only the look replaced; `eva-launch`, `eva-toast` and `eva-switch` are new.
-  - `eva-chrome`: the command deck with its agent counts, native animated signal field (`command.js`) and 機体状態 HOST panel (`machine.js`), the daily update check (`update.js`, with the installed version in `version.js`), sidebar brand row and local clock. It also holds `wallpaper.png`.
+  - `eva-chrome`: the command deck with its agent counts, native animated signal field (`command.js`) and 機体状態 HOST panel (`machine.js`, with `host.ps1` on Windows), the daily update check (`update.js`, with the installed version in `version.js`), sidebar brand row and local clock. It also holds `wallpaper.png`.
   - `eva-spaces`: 作業区画 SPACES, with branch, ahead/behind and a status label.
   - `eva-agents`: 稼働体 AGENTS cards, with the SYNC RATE gauge (`sync.js`). The readout uses the Digital-7 Mono font in `fonts/`, by Sizenko Alexander of [Style-7](http://www.styleseven.com), freeware for non-commercial use.
   - `eva-tabs`: the tab bar.
@@ -31,7 +31,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
 ## Requirements
 
 - herdr-app 0.1.16 or newer. `eva-spaces` stops folder watches with 0.1.16's `cancel()`, and `eva-toast` needs 0.1.15's layout `toast` field. A pane name given with Rename shows in the pane header from 0.1.17. The mods are clones of Herdr's shipped mods, so a later Herdr may need its changes merged in.
-- macOS for the Mincho titles (Hiragino Mincho ProN). On other systems they fall back to another font.
+- macOS, or Windows 11 (the Windows paths were written and tried there only, from PowerShell and fish (Cygwin) terminals). The Mincho titles use Hiragino Mincho ProN, which ships only with macOS; on other systems they fall back to another font.
 - For SYNC RATE: `sqlite3` and `jq` on PATH (both ship with macOS).
 
 ## Install
@@ -42,7 +42,7 @@ Ask your coding agent:
 Install the EVA layout from https://github.com/Dylan0203/herdr-layout-eva by following the Install section of its RECIPE.md.
 ```
 
-It copies the layout, theme and mods into `~/.config/herdr-app/` and switches to the layout. To go back, open the palette (`cmd-shift-p`) and pick "Layout: Herdr".
+It copies the layout, theme and mods into `~/.config/herdr-app/` (on Windows, `%USERPROFILE%\.config\herdr-app`) and switches to the layout. To go back, open the palette (`cmd-shift-p`) and pick "Layout: Herdr".
 
 ## Updating
 
@@ -72,13 +72,14 @@ For SYNC RATE, `eva-agents` does the following every 15 seconds for each local a
 - It reads only token counts, session ids, compaction markers, file sizes and versions.
 - Every 10 minutes, while a Claude Code agent is open, it runs `claude --version` in a login shell to find the installed version.
 
-For 機体状態 HOST, the command deck runs `pmset`, `memory_pressure`, `sysctl`, `ps`, `route`, `netstat` and `ioreg` every 5 seconds, in one shell call. It reads only totals: CPU percent, memory pressure, interface byte counters, thermal throttling, battery state and charging power.
+For 機体状態 HOST, the command deck runs `pmset`, `memory_pressure`, `sysctl`, `ps`, `route`, `netstat` and `ioreg` every 5 seconds, in one shell call. It reads only totals: CPU percent, memory pressure, interface byte counters, thermal throttling, battery state and charging power. On Windows it runs one `powershell` (`host.ps1`) every 8 seconds instead, which calls Win32 functions through a small C# class compiled with `Add-Type` (no WMI) and reads only totals: CPU times, memory, interface byte counters, battery state and the CPU's speed limit.
 
 The only network call is the update check: once a day `eva-chrome` asks `api.github.com` for this repo's latest release, sending nothing but a generic `herdr-layout-eva` user agent. To turn it off, add `"updates": false` to the command deck block's props in `~/.config/herdr-app/layouts/eva.json` (the block with `"command": true`). Nothing else reaches the network.
 
 ## Known limits
 
-- 機体状態 HOST is macOS only and shows when the command deck is at least 1400 px wide. It shows thermal throttling, not °C: Apple Silicon has no temperature reading without `sudo`. On battery, the power row becomes a 活動限界 countdown from macOS's estimate, red under 20%. While charging, it shows the watts going into the battery; the number disappears while macOS briefly pauses charging. The countdown reads 計測中 until macOS has an estimate, which can take a minute or two after unplugging.
+- 機体状態 HOST shows when the command deck is at least 1400 px wide. It shows thermal throttling, not °C: Apple Silicon has no temperature reading without `sudo`. On battery, the power row becomes a 活動限界 countdown from macOS's estimate, red under 20%. While charging, it shows the watts going into the battery; the number disappears while macOS briefly pauses charging. The countdown reads 計測中 until macOS has an estimate, which can take a minute or two after unplugging.
+- On Windows, 冷却 THERM is the CPU's current speed limit against its top speed (`THROTTLED n%` below 100%), not a temperature. Windows has no memory-pressure level, so memory goes red from 90% used. On battery the countdown is Windows's own estimate. There are no charging watts.
 - SYNC RATE for Claude Code measures against 1M tokens. For a smaller budget, set `autoCompactWindow` in `~/.claude/settings.json` (or per model under `modelSettings`); note that Claude Code then also auto-compacts at that size. A non-number such as `"auto"` counts as unset.
 - SYNC RATE covers local Claude Code, Codex and OpenCode agents. Others, and agents on other machines, show `---.-`.
 - A fresh OpenCode shows `---.-` until its first reply.
