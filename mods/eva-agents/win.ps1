@@ -1,0 +1,163 @@
+# SYNC RATE reader for Windows: one PowerShell run per poll, one JSON object on stdout.
+#   win.ps1 T|<address>|<shell pid>|<program key>|<folder> ...   one per local agent terminal
+#           S|<transcript path>|<bytes already counted> ...      what the last poll saw
+# Finds each agent below its terminal's shell in the Windows process table (a fish.exe
+# nests several fish.exe, so pgrep-style single levels don't reach it), then returns the raw
+# lines sync.js parses: usage lines, compaction lines, settings. Nothing is parsed here.
+# Reads only token counts, session ids, compaction markers and sizes. Nothing leaves the machine.
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$nl = [char]10
+$home_ = $env:USERPROFILE
+$LINE_LIMIT = 2000000   # a line this long is an image or a huge tool result, never a usage line
+$TAIL_WINDOWS = 4e6, 64e6, 0   # bytes read for the latest usage, widening only while a window has no match
+$TREE_DEPTH = 8         # levels below a terminal's shell: a Cygwin fish nests two fish.exe before the agent
+$BIG_TRANSCRIPT = 2e9   # bytes: a first compaction scan of a bigger transcript is skipped
+$CODEX_FILES = 40       # newest rollouts to look at; no age limit: an idle agent writes nothing for days
+
+# The agent is still writing its files: open them shared (ReadLines would be refused).
+function OpenShared([string]$path) { [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite') }
+
+# Lines of $file past byte $from that contain $needle: the last $keep of them.
+# Chunked IndexOf, so a transcript of gigabytes costs I/O and not per-line PowerShell.
+function Scan([string]$file, [long]$from, [string]$needle, [int]$keep, [bool]$dropFirst) {
+  $found = New-Object 'System.Collections.Generic.Queue[string]'
+  $fs = OpenShared $file
+  try {
+    if ($from -gt 0) { [void]$fs.Seek($from, 'Begin') }
+    $sr = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8, $false, 65536)
+    $buf = New-Object char[] 4194304
+    $carry = ''
+    while (($n = $sr.Read($buf, 0, $buf.Length)) -gt 0) {
+      $text = $carry + [string]::new($buf, 0, $n)
+      $cut = $text.LastIndexOf($nl)
+      if ($cut -lt 0) { $carry = $text; continue }
+      $block = $text.Substring(0, $cut)
+      $carry = $text.Substring($cut + 1)
+      if ($dropFirst) {              # a window that starts mid-line
+        $dropFirst = $false
+        $first = $block.IndexOf($nl)
+        $block = if ($first -lt 0) { '' } else { $block.Substring($first + 1) }
+      }
+      $i = $block.IndexOf($needle, [StringComparison]::Ordinal)
+      while ($i -ge 0) {
+        $s = $block.LastIndexOf($nl, $i) + 1
+        $e = $block.IndexOf($nl, $i); if ($e -lt 0) { $e = $block.Length }
+        if ($e - $s -le $LINE_LIMIT) {
+          $found.Enqueue($block.Substring($s, $e - $s))
+          if ($found.Count -gt $keep) { [void]$found.Dequeue() }
+        }
+        $i = if ($e -ge $block.Length) { -1 } else { $block.IndexOf($needle, $e, [StringComparison]::Ordinal) }
+      }
+    }
+    # The last line may have no newline yet.
+    if (-not $dropFirst -and $carry.Length -gt 0 -and $carry.Length -le $LINE_LIMIT -and $carry.Contains($needle)) {
+      $found.Enqueue($carry); if ($found.Count -gt $keep) { [void]$found.Dequeue() }
+    }
+  } finally { $fs.Dispose() }
+  return ($found.ToArray() -join "`n")
+}
+
+# The last lines holding $needle: the file's last 4 MB, then 64 MB, then all of it.
+function Tail([string]$file, [string]$needle, [int]$keep) {
+  $size = (Get-Item -LiteralPath $file).Length
+  foreach ($bytes in $TAIL_WINDOWS) {
+    $from = if ($bytes -gt 0 -and $size -gt $bytes) { [long]($size - $bytes) } else { 0 }
+    $text = Scan $file $from $needle $keep ($from -gt 0)
+    if ($text) { return $text }
+    if ($from -eq 0) { break }
+  }
+  return ''
+}
+
+$terminals = @(); $seen = @{}
+foreach ($a in $args) {
+  $p = "$a".Split('|')
+  if ($p[0] -eq 'T') { $terminals += , @{ address = $p[1]; pid = [int]$p[2]; key = $p[3]; cwd = $p[4] } }
+  elseif ($p[0] -eq 'S') { $seen[$p[1]] = [long]$p[2] }
+}
+
+$table = @{}; $kids = @{}
+foreach ($x in (Get-CimInstance Win32_Process)) {
+  $table[[int]$x.ProcessId] = $x
+  if (-not $kids.ContainsKey([int]$x.ParentProcessId)) { $kids[[int]$x.ParentProcessId] = New-Object System.Collections.ArrayList }
+  [void]$kids[[int]$x.ParentProcessId].Add([int]$x.ProcessId)
+}
+function Below([int]$root, [int]$depth = $TREE_DEPTH) {
+  $out = @($root)
+  if ($depth -gt 0 -and $kids.ContainsKey($root)) {
+    foreach ($k in $kids[$root]) {
+      # A child older than its parent belongs to an earlier process that had the parent's pid.
+      if ($table[$k].CreationDate -ge $table[$root].CreationDate) { $out += Below $k ($depth - 1) }
+    }
+  }
+  return $out
+}
+
+function Settings {
+  if ($null -eq $script:settings) {
+    $f = Join-Path $home_ '.claude\settings.json'
+    $script:settings = if (Test-Path -LiteralPath $f) { [IO.File]::ReadAllText($f) } else { '{}' }
+  }
+  return $script:settings
+}
+
+function Claude($pids) {
+  foreach ($id in $pids) {
+    $sf = Join-Path $home_ ".claude\sessions\$id.json"
+    if (-not (Test-Path -LiteralPath $sf)) { continue }
+    $session = [IO.File]::ReadAllText($sf) | ConvertFrom-Json
+    # procStart (undocumented) is the writer's creation time: a mismatch is a file left by an earlier process with this pid.
+    $born = $table[[int]$id].CreationDate
+    if ($born -and "$($session.procStart)" -match '^\d{18}$' -and [Math]::Abs([long]$session.procStart - $born.ToFileTimeUtc()) -gt 1e7) { continue }
+    $folder = $session.cwd -replace '[^A-Za-z0-9]', '-'
+    $file = Join-Path $home_ ".claude\projects\$folder\$($session.sessionId).jsonl"
+    if (-not (Test-Path -LiteralPath $file)) { continue }
+    $size = (Get-Item -LiteralPath $file).Length
+    # Compactions: only the bytes appended since the last poll; a new or shrunken file whole.
+    $from = 0; $compacts = $null
+    if ($seen.ContainsKey($file) -and $size -ge $seen[$file]) { $from = $seen[$file] }
+    # A first scan of a multi-gigabyte transcript would hold up every agent's poll: no count (null).
+    $tooBig = $from -eq 0 -and $size -gt $BIG_TRANSCRIPT
+    if (-not $tooBig -and ($size -ne $from -or $from -eq 0)) { $compacts = Scan $file $from '"subtype":"compact_boundary"' 100000 $false }
+    return @{ file = $file; size = $size; from = $from; compacts = $compacts; usage = (Tail $file '"usage"' 20); settings = (Settings); version = $session.version }
+  }
+  return $null
+}
+
+function NormPath($p) { ("$p".TrimEnd('\', '/') -replace '/', '\').ToLowerInvariant() }
+
+# Codex writes ~/.codex/sessions/<y>/<m>/<d>/rollout-<time>-<thread id>.jsonl; its first line says
+# which folder it ran in. The newest rollout for the agent's folder (or its `resume <id>`) is it.
+function Codex($t, $pids) {
+  $proc = $pids | ForEach-Object { $table[[int]$_] } | Where-Object { $_ -and ($_.Name -match '^codex' -or $_.CommandLine -match '\bcodex\b') -and $_.CommandLine -notmatch 'app-server|daemon' } | Select-Object -First 1
+  if (-not $proc) { return $null }
+  $id = if ($proc.CommandLine -match '\bresume\s+([0-9a-f-]{36})\b') { $Matches[1] } else { $null }
+  $root = Join-Path $home_ '.codex\sessions'
+  if (-not (Test-Path -LiteralPath $root)) { return $null }
+  $want = NormPath $t.cwd
+  $files = Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'rollout-*.jsonl' | Sort-Object LastWriteTime -Descending | Select-Object -First $CODEX_FILES
+  foreach ($f in $files) {
+    if ($id) { if ($f.Name -notlike "*$id*") { continue } }
+    else {
+      try {
+        $fs = OpenShared $f.FullName
+        try { $first = (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)).ReadLine() } finally { $fs.Dispose() }
+        $meta = $first | ConvertFrom-Json
+      } catch { continue }   # one unreadable rollout: try the next
+      if ((NormPath $meta.payload.cwd) -ne $want -or $meta.payload.source -notin 'cli', 'vscode') { continue }
+    }
+    return @{ usage = (Tail $f.FullName '"token_count"' 20) }
+  }
+  return $null
+}
+
+$result = @{}
+foreach ($t in $terminals) {
+  try {
+    $pids = Below $t.pid
+    $r = switch ($t.key) { 'claude' { Claude $pids } 'codex' { Codex $t $pids } }
+    if ($r) { $r.kind = $t.key; $result[$t.address] = $r }
+  } catch { }   # one unreadable agent must not hide the others
+}
+$result | ConvertTo-Json -Compress -Depth 4
