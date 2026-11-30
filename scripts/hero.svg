@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1280" width="2560" height="1280">
+  <!-- README hero / GitHub social preview (2:1). Render with scripts/hero.sh, which supplies wall.png and shot-crop.png beside this file. -->
+<defs>
+  <pattern id="hz" width="56" height="56" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="56" height="56" fill="#ff6a00"/>
+<rect width="28" height="56" fill="#0a0810"/>
+</pattern>
+  <pattern id="hzp" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <rect width="40" height="40" fill="#2a1b45"/>
+<rect width="20" height="40" fill="#6b3fa0"/>
+</pattern>
+  <radialGradient id="glowP" cx="0.7" cy="0.55" r="0.75">
+<stop offset="0" stop-color="#7a3fd0" stop-opacity="0.85"/>
+<stop offset="0.55" stop-color="#3a1a70" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#07060b" stop-opacity="0"/>
+</radialGradient>
+  <radialGradient id="glowO" cx="0.08" cy="0.12" r="0.5">
+<stop offset="0" stop-color="#ff6a00" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#ff6a00" stop-opacity="0"/>
+</radialGradient>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+<feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#000" flood-opacity="0.85"/>
+</filter>
+  <filter id="og" x="-10%" y="-10%" width="120%" height="120%">
+<feGaussianBlur stdDeviation="18"/>
+</filter>
+  
+<clipPath id="win">
+<polygon points="908,110 2450,110 2490,150 2490,1190 948,1190 908,1150"/>
+</clipPath>
+</defs>
+<rect width="2560" height="1280" fill="#0b0716"/>
+<image href="wall.png" x="-200" y="-120" width="2960" height="1665" opacity="0.9"/>
+<rect width="2560" height="1280" fill="url(#glowP)"/>
+<rect width="2560" height="1280" fill="url(#glowO)"/>
+<polygon points="0,1080 908,950 908,1020 0,1150" fill="url(#hz)"/>
+<polygon points="0,0 828,0 828,50 0,50" fill="url(#hzp)"/>
+<rect x="100" y="170" width="220" height="10" fill="#ff6a00"/>
+<text x="92" y="370" font-family="Hiragino Mincho ProN" font-weight="900" font-size="170" fill="#f4f0ff">中央</text>
+<text x="92" y="550" font-family="Hiragino Mincho ProN" font-weight="900" font-size="170" fill="#f4f0ff">管制</text>
+<rect x="100" y="590" width="80" height="10" fill="#8fd14f"/>
+<rect x="194" y="590" width="300" height="10" fill="#6b3fa0"/>
+<text x="100" y="690" font-family="Helvetica Neue" font-weight="700" font-size="66" fill="#fff">herdr-layout-eva</text>
+<text x="100" y="748" font-family="Helvetica Neue" font-size="32" fill="#d9c8ff">A late-90s command-center HUD</text>
+<text x="100" y="792" font-family="Helvetica Neue" font-size="32" fill="#d9c8ff">for herdr-app</text>
+<polygon points="892,94 2450,94 2506,150 2506,1206 948,1206 892,1150" fill="#ff6a00" opacity="0.6" filter="url(#og)"/>
+<g filter="url(#shadow)">
+<polygon points="902,104 2450,104 2496,150 2496,1196 948,1196 902,1150" fill="#ff6a00"/>
+</g>
+<image href="shot-crop.png" x="908" y="110" width="1582" height="1080" clip-path="url(#win)"/>
+</svg>
