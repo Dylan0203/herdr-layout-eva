@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1280" width="2560" height="1280">
-  <!-- README hero / GitHub social preview (2:1). Render with scripts/hero.sh, which supplies wall.png and shot-crop.png beside this file. -->
+  <!-- README hero / GitHub social preview (2:1). Render with scripts/hero.sh, which supplies wall.png and shot.png beside this file. -->
 <defs>
   <pattern id="hz" width="56" height="56" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="56" height="56" fill="#ff6a00"/>
@@ -25,16 +25,14 @@
 <feGaussianBlur stdDeviation="18"/>
 </filter>
   
-<clipPath id="win">
-<polygon points="908,110 2450,110 2490,150 2490,1190 948,1190 908,1150"/>
-</clipPath>
+<clipPath id="win"><polygon points="730,100 2450,100 2490,140 2490,1200 770,1200 730,1160"/></clipPath>
 </defs>
 <rect width="2560" height="1280" fill="#0b0716"/>
 <image href="wall.png" x="-200" y="-120" width="2960" height="1665" opacity="0.9"/>
 <rect width="2560" height="1280" fill="url(#glowP)"/>
 <rect width="2560" height="1280" fill="url(#glowO)"/>
-<polygon points="0,1080 908,950 908,1020 0,1150" fill="url(#hz)"/>
-<polygon points="0,0 828,0 828,50 0,50" fill="url(#hzp)"/>
+<polygon points="0,1080 730,950 730,1020 0,1150" fill="url(#hz)"/>
+<polygon points="0,0 650,0 650,50 0,50" fill="url(#hzp)"/>
 <rect x="100" y="170" width="220" height="10" fill="#ff6a00"/>
 <text x="92" y="370" font-family="Hiragino Mincho ProN" font-weight="900" font-size="170" fill="#f4f0ff">中央</text>
 <text x="92" y="550" font-family="Hiragino Mincho ProN" font-weight="900" font-size="170" fill="#f4f0ff">管制</text>
@@ -43,9 +41,8 @@
 <text x="100" y="690" font-family="Helvetica Neue" font-weight="700" font-size="66" fill="#fff">herdr-layout-eva</text>
 <text x="100" y="748" font-family="Helvetica Neue" font-size="32" fill="#d9c8ff">A late-90s command-center HUD</text>
 <text x="100" y="792" font-family="Helvetica Neue" font-size="32" fill="#d9c8ff">for herdr-app</text>
-<polygon points="892,94 2450,94 2506,150 2506,1206 948,1206 892,1150" fill="#ff6a00" opacity="0.6" filter="url(#og)"/>
-<g filter="url(#shadow)">
-<polygon points="902,104 2450,104 2496,150 2496,1196 948,1196 902,1150" fill="#ff6a00"/>
+<polygon points="714,84 2450,84 2506,140 2506,1216 770,1216 714,1160" fill="#ff6a00" opacity="0.6" filter="url(#og)"/>
+<g filter="url(#shadow)"><polygon points="724,94 2450,94 2496,140 2496,1206 770,1206 724,1160" fill="#ff6a00"/>
 </g>
-<image href="shot-crop.png" x="908" y="110" width="1582" height="1080" clip-path="url(#win)"/>
+<image href="shot.png" x="730" y="100" width="1760" height="1100" clip-path="url(#win)"/>
 </svg>
