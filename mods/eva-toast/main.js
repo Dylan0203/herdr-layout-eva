@@ -1,7 +1,7 @@
 // EVA notifications: chosen by the layout's root `"toast": "eva-toast"`.
 // Herdr draws the 340×72 frame (rounded border, shadow); this fills it with a
 // cut-corner level plate (警告 / 注意 / 完了 / 通報) and the title and body.
-// Click runs the notification's action and closes it.
+// Click runs the notification's action and closes it; × closes it without the action.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -160,6 +160,24 @@ export default class Toast extends View {
                   .bg(C.purple + "99"),
               ),
           ),
+      )
+      .child(
+        div()
+          .id("toast-close")
+          .flex_none()
+          .self_start()
+          .mt(4)
+          .px(4)
+          .font_family(MONO)
+          .text_size(14)
+          .line_height(1)
+          .text_color(C.muted)
+          .hover((s) => s.text_color(C.white))
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            closeOverlay(p.overlay);
+          })
+          .child("×"),
       );
   }
 }
