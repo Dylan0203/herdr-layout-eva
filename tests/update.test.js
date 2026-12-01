@@ -4,6 +4,7 @@ import {
   isNewer,
   due,
   DAY,
+  updateNotice,
 } from "../mods/eva-chrome/update.js";
 import { VERSION } from "../mods/eva-chrome/version.js";
 
@@ -49,6 +50,21 @@ describe("due", () => {
   it("一天內不重複檢查", () => {
     expect(due(0, DAY - 1)).toBe(false);
     expect(due(0, DAY)).toBe(true);
+  });
+});
+
+describe("updateNotice", () => {
+  it("通報新版本，點了開 releases 頁", () => {
+    const n = updateNotice("0.11.0");
+    expect(n.title).toBe("EVA LAYOUT v0.11.0 OUT");
+    expect(n.level).toBe("info");
+    expect(n.action).toEqual({ name: "eva-chrome.releases" });
+  });
+
+  it("一直留著，直到使用者關掉（timeout 要是有限的數字，Herdr 會把它轉成 u64 毫秒）", () => {
+    const { timeout } = updateNotice("0.11.0");
+    expect(Number.isFinite(timeout)).toBe(true);
+    expect(timeout).toBeGreaterThanOrEqual(30 * DAY);
   });
 });
 

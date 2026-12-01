@@ -1,5 +1,5 @@
 // Once a day, asks GitHub for this layout's latest release and posts one 通報 toast
-// per newer version. Click opens the releases page. Silent offline, rate-limited or
+// per newer version. It stays up until closed; click opens the releases page. Silent offline, rate-limited or
 // on bad JSON. Off with `"updates": false` in the command deck block's props.
 import { exec, notify, nextCommand, window } from "herdr";
 import { VERSION } from "./version.js";
@@ -13,6 +13,18 @@ const openUrl = (url) =>
 export const DAY = 24 * 3600000;
 const HOUR = 3600000;
 const SETTLE = 60000;
+
+// Herdr closes every toast after its timeout (5 s for info) and reads the number as
+// u64 milliseconds, so "until closed" is a long finite timeout, not Infinity.
+const STAY = 30 * DAY;
+
+export const updateNotice = (latest) => ({
+  title: `EVA LAYOUT v${latest} OUT`,
+  body: "Ask your agent to update it.",
+  level: "info",
+  timeout: STAY,
+  action: { name: "eva-chrome.releases" },
+});
 
 export const releaseVersion = (release) =>
   /^v?(\d+\.\d+\.\d+)$/.exec(release?.tag_name ?? "")?.[1] ?? null;
@@ -48,12 +60,7 @@ async function check() {
   const latest = releaseVersion(await res.json());
   if (!isNewer(latest, VERSION) || load("eva.update.notified") === latest) return;
   save("eva.update.notified", latest);
-  notify({
-    title: `EVA LAYOUT v${latest} OUT`,
-    body: "Ask your agent to update it.",
-    level: "info",
-    action: { name: "eva-chrome.releases" },
-  });
+  notify(updateNotice(latest));
 }
 
 export function startUpdates(cx) {

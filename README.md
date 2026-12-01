@@ -25,7 +25,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
   - `eva-status`: the status bar, with the agent count, NEEDS YOU and the MOTION toggle. MOTION off stills every animation: the signal field and the warning blink.
   - `eva-files`, `eva-changes`: the 資料 FILES and 変更 CHANGES panels.
   - `eva-launch`: the 作戦開始 card `eva-agents` opens over the window when a new agent starts. It shows for about 1.8 seconds, doesn't take the keyboard, and closes on click. MOTION off skips it.
-  - `eva-toast`: notifications, picked by the layout's `"toast": "eva-toast"`. A cut-corner plate shows the level: 警告 (red, blinking) for errors and agents that need you, 注意 (red) for warnings, 完了 (green) for success, 通報 (purple) for everything else. Click one to run its action, such as going to the agent, and close it.
+  - `eva-toast`: notifications, picked by the layout's `"toast": "eva-toast"`. A cut-corner plate shows the level: 警告 (red, blinking) for errors and agents that need you, 注意 (red) for warnings, 完了 (green) for success, 通報 (purple) for everything else. Click one to run its action, such as going to the agent, and close it; its × closes it without the action.
   - `eva-switch`: a card near the top center that names where focus went when you switch space (区画移行) or move to another agent (接続切替): the space name, the agent's program, status and title, between two sliding hazard bands. It fades after about 1.4 seconds, and a click closes it early. It runs from a 0px block in the layout.
 
 ## Requirements
@@ -49,7 +49,7 @@ It copies the layout, theme and mods into `~/.config/herdr-app/` (on Windows, `%
 Herdr doesn't update installed layouts, so there are two ways to hear about a new version:
 
 - On GitHub, **Watch → Custom → Releases** on this repo. GitHub then notifies you of every release.
-- Versions after 0.6.0 also check GitHub themselves once a day and post a 通報 toast when a newer release is out. Click it to open the release notes.
+- Versions after 0.6.0 also check GitHub themselves once a day and post a 通報 toast when a newer release is out. It stays up until you close it with its ×; click the toast to open the release notes.
 
 To update, ask your coding agent:
 
