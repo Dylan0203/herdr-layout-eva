@@ -10,6 +10,11 @@ import {
   snapshot,
   countdown,
   parseCharge,
+  cpuLoad,
+  winBattery,
+  winMemory,
+  winThermal,
+  snapshotWindows,
   SEP,
 } from "../mods/eva-chrome/machine.js";
 
@@ -204,5 +209,90 @@ describe("parseCharge", () => {
 
   it("沒有電池（桌機）就是 null", () => {
     expect(parseCharge("")).toBeNull();
+  });
+});
+
+const raw = {
+  idle: 100, kernel: 200, user: 100,
+  memTotal: 16e9, memAvail: 4e9,
+  ac: 1, percent: 80, life: -1,
+  maxMhz: 3000, limitMhz: 3000,
+  nic: 4, rx: 1000, tx: 2000,
+};
+
+describe("cpuLoad", () => {
+  it("用前後兩次 GetSystemTimes 的差算使用率（核心時間已含閒置）", () => {
+    const prev = { idle: 100, kernel: 200, user: 100 };
+    expect(cpuLoad(prev, { idle: 150, kernel: 400, user: 200 })).toBeCloseTo((1 - 50 / 300) * 100);
+  });
+
+  it("沒有前一次取樣、時間沒前進或計數器倒退時回 null", () => {
+    const t = { idle: 10, kernel: 20, user: 10 };
+    expect(cpuLoad(null, t)).toBeNull();
+    expect(cpuLoad(t, t)).toBeNull();
+    expect(cpuLoad({ idle: 50, kernel: 100, user: 0 }, { idle: 40, kernel: 200, user: 0 })).toBeNull();
+  });
+});
+
+describe("winBattery", () => {
+  it("插電是外部電源；放電時剩餘秒數換成分鐘，還沒估出（-1）是 null", () => {
+    expect(winBattery({ ac: 1, percent: 80, life: -1 })).toEqual({ percent: 80, external: true, remaining: null });
+    expect(winBattery({ ac: 0, percent: 64, life: 7200 })).toEqual({ percent: 64, external: false, remaining: 120 });
+    expect(winBattery({ ac: 0, percent: 64, life: -1 }).remaining).toBeNull();
+  });
+
+  it("沒有電池的桌機、百分比未知（255）或電源狀態未知（255）只回報外部電源", () => {
+    expect(winBattery({ ac: 1, percent: 255, life: -1 })).toEqual({ percent: null, external: true, remaining: null });
+    expect(winBattery({ ac: 0, percent: 255, life: -1 }).external).toBe(true);
+    expect(winBattery({ ac: 255, percent: 50, life: -1 }).external).toBe(true);
+  });
+});
+
+describe("winMemory", () => {
+  it("用可用量算使用率；90% 起是 warn，95% 起是 critical", () => {
+    expect(winMemory({ memTotal: 16e9, memAvail: 4e9 })).toEqual({ used: 75, pressure: "normal" });
+    expect(winMemory({ memTotal: 1000, memAvail: 100 }).pressure).toBe("warn");
+    expect(winMemory({ memTotal: 1000, memAvail: 50 }).pressure).toBe("critical");
+  });
+
+  it("讀不到總量時回 null", () => {
+    expect(winMemory({ memTotal: 0, memAvail: 0 })).toBeNull();
+  });
+});
+
+describe("winThermal", () => {
+  it("limit 是速度上限占最高速度的百分比，加速時夾在 100", () => {
+    expect(winThermal({ maxMhz: 3000, limitMhz: 3000 })).toEqual({ throttled: false, limit: 100 });
+    expect(winThermal({ maxMhz: 3000, limitMhz: 2100 })).toEqual({ throttled: true, limit: 70 });
+    expect(winThermal({ maxMhz: 3000, limitMhz: 3500 }).limit).toBe(100);
+  });
+
+  it("讀不到最高速度時回 null", () => {
+    expect(winThermal({ maxMhz: 0, limitMhz: 0 })).toBeNull();
+  });
+});
+
+describe("snapshotWindows", () => {
+  it("第一次取樣沒有 CPU 與網路速率；Windows 沒有充電瓦數；找不到網卡時沒有網路資料", () => {
+    const state = snapshotWindows(raw, null, 1000);
+    expect(state.cpu).toBeNull();
+    expect(state.rate).toBeNull();
+    expect(state.memory).toEqual({ used: 75, pressure: "normal" });
+    expect(state.charge).toBeNull();
+    expect(snapshotWindows({ ...raw, rx: null, tx: null }, null, 1000).net).toBeNull();
+  });
+
+  it("第二次取樣用前後差算 CPU 與每秒網路位元組；換了網卡不算速率；計數器不能用時沿用上次的 CPU", () => {
+    const first = snapshotWindows(raw, null, 0);
+    const second = snapshotWindows({ ...raw, idle: 150, kernel: 400, user: 200, rx: 6000, tx: 3000 }, first, 5000);
+    expect(second.cpu).toBeCloseTo((1 - 50 / 300) * 100);
+    expect(second.rate).toEqual({ rx: 1000, tx: 200 });
+    expect(snapshotWindows({ ...raw, nic: 11, rx: 6000, tx: 3000 }, first, 5000).rate).toBeNull();
+    expect(snapshotWindows(raw, { ...first, cpu: 42 }, 5000).cpu).toBe(42);
+  });
+
+  it("放電時用 Windows 估的秒數設下截止時間", () => {
+    const state = snapshotWindows({ ...raw, ac: 0, life: 3600 }, null, 1000);
+    expect(state.deadline).toBe(1000 + 60 * 60000);
   });
 });

@@ -1,10 +1,13 @@
 // Host readouts for the command deck: CPU, memory, network, thermal state, power
 // and the watts going into the battery while it charges.
-// One `sh -c` every POLL ms prints every source, split by SEP. macOS only; no sudo.
-import { exec } from "herdr";
+// macOS: one `sh -c` every POLL ms prints every source, split by SEP; no sudo.
+// Windows: one PowerShell run of host.ps1 every WINDOWS_POLL ms.
+import { exec, window, appHome } from "herdr";
 
 export const SEP = "@@EVA@@";
 const POLL = 5000;
+// A PowerShell run costs 1-2 s.
+const WINDOWS_POLL = 8000;
 
 const SCRIPT = [
   "pmset -g batt",
@@ -139,23 +142,84 @@ export function snapshot(stdout, prev, now) {
   };
 }
 
+// GetSystemTimes: kernel time includes idle time.
+export function cpuLoad(prev, next) {
+  if (!prev || !next) return null;
+  const total = next.kernel + next.user - (prev.kernel + prev.user);
+  const idle = next.idle - prev.idle;
+  if (!(total > 0) || idle < 0) return null;
+  return Math.max(0, (1 - idle / total) * 100);
+}
+
+// GetSystemPowerStatus: ac 0 = on battery, 1 = plugged in, 255 = unknown; percent 255 and
+// life -1 (seconds) = unknown. Without a percent there is no battery row to draw: report external.
+export function winBattery(raw) {
+  const percent = raw.percent <= 100 ? raw.percent : null;
+  return {
+    percent,
+    external: percent == null || raw.ac !== 0,
+    remaining: raw.ac === 0 && raw.life >= 0 ? raw.life / 60 : null,
+  };
+}
+
+// Windows has no memory-pressure level; "available" counts the standby cache, as Task Manager does.
+export function winMemory(raw) {
+  if (!(raw.memTotal > 0)) return null;
+  const used = (1 - raw.memAvail / raw.memTotal) * 100;
+  return { used, pressure: used >= 95 ? "critical" : used >= 90 ? "warn" : "normal" };
+}
+
+export function winThermal(raw) {
+  if (!(raw.maxMhz > 0)) return null;
+  const limit = Math.min(100, Math.round((raw.limitMhz / raw.maxMhz) * 100));
+  return { throttled: limit < 100, limit };
+}
+
+export function snapshotWindows(raw, prev, now) {
+  const times = { idle: raw.idle, kernel: raw.kernel, user: raw.user };
+  const net = raw.rx != null && raw.tx != null ? { nic: raw.nic, rx: raw.rx, tx: raw.tx, at: now } : null;
+  const battery = winBattery(raw);
+  return {
+    battery,
+    ...deadline(battery, prev, now),
+    memory: winMemory(raw),
+    cpu: cpuLoad(prev?.times, times) ?? prev?.cpu ?? null,
+    times,
+    net,
+    // Another adapter's counters are no baseline.
+    rate: prev?.net?.nic === net?.nic ? netRate(prev?.net, net) : null,
+    thermal: winThermal(raw),
+    // Charging watts are not read on Windows.
+    charge: null,
+  };
+}
+
+async function readWindows() {
+  const r = await exec(
+    "powershell",
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", `${appHome()}/mods/eva-chrome/host.ps1`],
+    { timeout: 30000 },
+  );
+  if (r.code !== 0) throw new Error(r.stderr || "host.ps1 failed");
+  return JSON.parse(r.stdout.trim());
+}
+
 let state = null;
 export const machine = () => state;
 
 export function startMachine(cx) {
   cx.spawn(async (cx) => {
+    const onWindows = window()?.platform === "windows";
     for (;;) {
       try {
-        state = snapshot(
-          (await exec("sh", ["-c", SCRIPT])).stdout,
-          state,
-          Date.now(),
-        );
+        state = onWindows
+          ? snapshotWindows(await readWindows(), state, Date.now())
+          : snapshot((await exec("sh", ["-c", SCRIPT])).stdout, state, Date.now());
       } catch {
         // Keep the last reading; the next poll tries again.
       }
       cx.notify();
-      await cx.sleep(POLL);
+      await cx.sleep(onWindows ? WINDOWS_POLL : POLL);
     }
   });
 }

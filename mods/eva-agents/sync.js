@@ -10,10 +10,19 @@
 // and `claude --version` (every 10 min) to flag Claude Code sessions older than
 // the installed CLI.
 // Nothing leaves the machine.
+//
+// Windows: one PowerShell run of win.ps1 per poll does the same reads (Claude Code and Codex;
+// Codex via its rollout files, no sqlite3; OpenCode isn't read) and hands back the raw lines,
+// which the parsers below turn into a rate. Windows pids, so a fish.exe that nests more fish.exe
+// still leads to its agent.
 
-import { terminals, exec, home, readTextFile } from "herdr";
+import { terminals, exec, home, readTextFile, window, appHome } from "herdr";
 
 const POLL = 15000;
+// A PowerShell run costs 1-2 s.
+const WINDOWS_POLL = 20000;
+const WINDOWS_READERS = new Set(["claude", "codex"]);
+const isWindows = () => window()?.platform === "windows";
 const CLAUDE_WINDOW = 1000000;
 const rates = new Map();
 const stats = new Map();
@@ -340,14 +349,15 @@ async function opencode(pid) {
   return opencodeRate(JSON.parse(row.tokens), await opencodeWindow(row.provider, row.model));
 }
 
-// A login shell, so PATH finds claude however it was installed.
+// A login shell, so PATH finds claude however it was installed. On Windows claude is usually a
+// .cmd shim, which only cmd can start.
 const INSTALLED_EVERY = 600000;
 let installed = { version: null, at: -Infinity };
 async function installedClaude() {
   if (Date.now() - installed.at < INSTALLED_EVERY) return;
   installed.at = Date.now();
   installed.version = claudeVersion(
-    await sh("sh", ["-lc", "claude --version"]).catch(() => ""),
+    await (isWindows() ? sh("cmd", ["/c", "claude", "--version"]) : sh("sh", ["-lc", "claude --version"])).catch(() => ""),
   );
 }
 
@@ -367,12 +377,67 @@ export function agentVersion(address) {
     : null;
 }
 
+// What win.ps1 returned for one agent -> its rate, and for Claude Code its transcript stats.
+// `from` is where the PowerShell scan started counting compactions and `compacts` the lines it
+// found. No lines (null) with `from` past 0 means nothing was appended since the last poll, so
+// the count stands; with `from` at 0 the file was too big to scan, so there is no count.
+export function windowsReading(r, seen) {
+  if (r.kind === "codex") return { rate: codexRate(r.usage ?? ""), counts: null };
+  let compacts;
+  if (seen?.compacts === null) compacts = null; // too big once: no count
+  else if (r.compacts == null) compacts = r.from ? seen.compacts : null;
+  else compacts = (r.from ? seen.compacts : 0) + countCompacts(r.compacts);
+  return {
+    rate: claudeRate(r.usage ?? "", JSON.parse(r.settings || "{}")),
+    counts: { compacts, bytes: r.size },
+  };
+}
+
+async function pollWindows(live) {
+  const args = [
+    ...live.map((t) => `T|${t.address}|${t.pid}|${t.program.key}|${t.foreground?.cwd ?? t.cwd ?? ""}`),
+    ...[...scans].map(([file, v]) => `S|${file}|${v.size}`),
+  ];
+  const r = await exec(
+    "powershell",
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", `${appHome()}/mods/eva-agents/win.ps1`, ...args],
+    { timeout: 120000 }, // the first scan of a big transcript can take a while
+  );
+  if (r.code !== 0) throw new Error(r.stderr || "win.ps1 failed");
+  const found = JSON.parse(r.stdout.trim() || "{}");
+  const active = new Set();
+  for (const t of live) {
+    const raw = found[t.address];
+    if (!raw) {
+      rates.delete(t.address);
+      stats.delete(t.address);
+      versions.delete(t.address);
+      continue;
+    }
+    raw.version ? versions.set(t.address, raw.version) : versions.delete(t.address);
+    const { rate, counts } = windowsReading(raw, scans.get(raw.file));
+    rate == null ? rates.delete(t.address) : rates.set(t.address, rate);
+    if (counts) {
+      active.add(raw.file);
+      scans.set(raw.file, { size: counts.bytes, compacts: counts.compacts });
+      stats.set(t.address, counts);
+    } else stats.delete(t.address);
+  }
+  // Only live agents' transcripts go back to win.ps1 as S| arguments: a command line holds about
+  // 32K characters, and the map would otherwise keep every transcript ever seen.
+  for (const file of scans.keys()) if (!active.has(file)) scans.delete(file);
+}
+
 async function poll() {
+  const onWindows = isWindows();
+  const reads = (key) => (onWindows ? WINDOWS_READERS.has(key) : Boolean(READERS[key]));
   const live = terminals().filter(
-    (t) => READERS[t.program?.key] && !t.address.includes("/"),
+    (t) => reads(t.program?.key) && !t.address.includes("/"),
   );
   if (live.some((t) => t.program.key === "claude")) await installedClaude();
-  for (const t of live) {
+  // One failed run (PowerShell busy, a file mid-write) keeps the last readings.
+  if (onWindows && live.length) await pollWindows(live).catch(() => {});
+  for (const t of onWindows ? [] : live) {
     try {
       let value = null;
       for (const pid of await descendants(t.pid)) {
@@ -395,7 +460,7 @@ export function startSync(cx) {
     for (;;) {
       await poll();
       cx.notify();
-      await cx.sleep(POLL);
+      await cx.sleep(isWindows() ? WINDOWS_POLL : POLL);
     }
   });
 }

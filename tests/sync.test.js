@@ -12,6 +12,7 @@ import {
   formatSize,
   claudeVersion,
   isOlder,
+  windowsReading,
 } from "../mods/eva-agents/sync.js";
 
 const line = (o) => JSON.stringify(o);
@@ -232,5 +233,50 @@ describe("isOlder", () => {
   it("任一邊不知道就不算舊", () => {
     expect(isOlder("2.1.1", null)).toBe(false);
     expect(isOlder(undefined, "2.1.1")).toBe(false);
+  });
+});
+
+// Windows: win.ps1 returns the raw lines for one agent; windowsReading parses them.
+describe("windowsReading", () => {
+  const compact = line({ type: "system", subtype: "compact_boundary" });
+  const claude = (extra = {}) => ({
+    kind: "claude",
+    usage: assistant({ input_tokens: 250000 }),
+    settings: "{}",
+    size: 5000,
+    from: 0,
+    compacts: "",
+    ...extra,
+  });
+  const count = (extra, seen) => windowsReading(claude(extra), seen).counts.compacts;
+
+  it("Codex 只回剩餘比例，沒有壓縮與大小", () => {
+    const usage = line({ payload: { type: "token_count", info: { last_token_usage: { input_tokens: 50000 }, model_context_window: 200000 } } });
+    const r = windowsReading({ kind: "codex", usage }, undefined);
+    expect(r.rate).toBeCloseTo(75);
+    expect(r.counts).toBeNull();
+  });
+
+  it("Claude 第一次掃描：算出剩餘比例、壓縮次數與記錄大小", () => {
+    const r = windowsReading(claude({ compacts: [compact, compact].join("\n") }), undefined);
+    expect(r.rate).toBeCloseTo(75);
+    expect(r.counts).toEqual({ compacts: 2, bytes: 5000 });
+  });
+
+  it("之後只掃新增的位元組：加上上次次數；沒新增就沿用；從頭重掃（from 為 0）就重算", () => {
+    expect(count({ from: 4000, compacts: compact }, { size: 4000, compacts: 3 })).toBe(4);
+    expect(count({ from: 5000, compacts: null }, { size: 5000, compacts: 3 })).toBe(3);
+    expect(count({ from: 0, compacts: compact }, { size: 9000, compacts: 3 })).toBe(1);
+  });
+
+  it("超大檔案跳過掃描（from 為 0 又沒有結果）時不顯示次數，之後也維持不顯示，不沿用舊值", () => {
+    expect(count({ from: 0, compacts: null }, undefined)).toBeNull();
+    expect(count({ from: 0, compacts: null }, { size: 9000, compacts: 3 })).toBeNull();
+    expect(count({ from: 5000, compacts: compact }, { size: 5000, compacts: null })).toBeNull();
+  });
+
+  it("settings 空字串當作沒有設定；有 autoCompactWindow 時照它算", () => {
+    expect(windowsReading(claude({ settings: "" }), undefined).rate).toBeCloseTo(75);
+    expect(windowsReading(claude({ settings: JSON.stringify({ autoCompactWindow: 500000 }) }), undefined).rate).toBeCloseTo(50);
   });
 });
