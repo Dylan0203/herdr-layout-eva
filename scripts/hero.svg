@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1280" width="2560" height="1280">
-  <!-- README hero / GitHub social preview (2:1). Render with scripts/hero.sh, which supplies wall.png and shot.png beside this file. -->
+  <!-- preview.png: the herdr.dev/layouts card and README hero (2:1). Render with scripts/hero.sh, which supplies wall.png and shot.png beside this file. -->
 <defs>
   <pattern id="hz" width="56" height="56" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="56" height="56" fill="#ff6a00"/>

@@ -2,7 +2,7 @@
 
 A herdr-app layout in the style of a late-90s command-center HUD. Near-black panels sit over a dim tactical topo map. Plates have 45° cut corners. Each color means one thing: orange marks what is selected or focused, purple is structure (plates, frames), green is healthy data, and red is kept for warnings. A command deck holds large seven-segment agent counts, a three-part status diagram, and a moving orange/purple signal field; its top strip lights solid red when an agent needs you. Section titles are heavy white Mincho kanji with small orange English captions. Agents are HUD cards with a SYNC RATE, the percent of their context window still free, on a ten-cell gauge. Status labels are kanji: 稼働, 完了, 待機, 警告. A blocked agent turns into an orange-and-black hazard frame with a blinking 警告 WARNING. All art is original vector work, with no logos, characters or screenshots from any show.
 
-![EVA HUD](preview.png)
+![EVA HUD](screenshot.png)
 
 ## What you see
 
