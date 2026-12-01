@@ -19,7 +19,8 @@ export const C = {
   lilac: "#e6dcf5",
 };
 // Hiragino ships only with macOS, and font_family takes one name, not a list.
-export const MINCHO = window()?.platform === "macos" ? "Hiragino Mincho ProN" : "Shippori Mincho";
+// A function, because window() is null while a mod loads; it is set by render time.
+export const mincho = () => (window()?.platform === "macos" ? "Hiragino Mincho ProN" : "Shippori Mincho");
 export const MONO = "JetBrains Mono";
 
 // What each agent status reads as on screen.
@@ -103,7 +104,7 @@ export function badge(status, { filled = false, size = 11 } = {}) {
     .border_color(tone)
     .when(filled, (d) => d.bg(tone).text_color(C.ink))
     .when(!filled, (d) => d.text_color(tone))
-    .font_family(MINCHO)
+    .font_family(mincho())
     .text_size(size)
     .line_height(1)
     .font_weight(700)

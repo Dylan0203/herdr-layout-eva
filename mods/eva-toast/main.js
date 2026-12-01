@@ -6,7 +6,7 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run } from "herdr";
-import { C, MINCHO, MONO, cut, fill, blink } from "./eva.js";
+import { C, mincho, MONO, cut, fill, blink } from "./eva.js";
 import { look, loginCommand } from "./look.js";
 
 const PLATE_W = 58,
@@ -27,7 +27,7 @@ export default class Toast extends View {
       .child(fill(shape, C[l.plate]))
       .child(
         div()
-          .font_family(MINCHO)
+          .font_family(mincho())
           .font_weight(700)
           .text_size(19)
           .line_height(1)

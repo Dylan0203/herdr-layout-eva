@@ -1,7 +1,7 @@
 import { div, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, spaces, shared, setShared } from "herdr";
-import { C, MINCHO, MONO, line, motion, fill, cut, unzoom } from "./eva.js";
+import { C, mincho, MONO, line, motion, fill, cut, unzoom } from "./eva.js";
 import { machine, formatBytes, countdown } from "./machine.js";
 
 // Hundredths for the 活動限界 clock: one lap a second, run natively by frames().
@@ -60,7 +60,7 @@ const pct = (value) => (value == null ? "--" : String(Math.round(value)).padStar
 
 function host(m) {
   const row = (kanji, code, ...body) => h_flex().h(18).gap(8).items_center()
-    .child(div().w(28).flex_none().font_family(MINCHO).font_weight(700).text_size(12).text_color(C.white).child(kanji))
+    .child(div().w(28).flex_none().font_family(mincho()).font_weight(700).text_size(12).text_color(C.white).child(kanji))
     .child(div().w(30).flex_none().font_family(MONO).text_size(8).text_color(C.muted).child(code))
     .child(h_flex().flex_1().gap(6).items_center().children(body));
   const meter = (kanji, code, value, alarm) => {
@@ -83,15 +83,15 @@ function host(m) {
       // On internal power the row grows into the 活動限界 clock: seconds from render, hundredths native.
       const tone = battery.percent < 20 ? C.red : C.green;
       const clock = m.deadline == null
-        ? div().font_family(MINCHO).text_size(12).text_color(C.muted).child("計測中")
+        ? div().font_family(mincho()).text_size(12).text_color(C.muted).child("計測中")
         : h_flex().items_end().gap(1)
           .child(div().font_family("Digital-7 Mono").text_size(23).line_height(1).text_color(tone).child(countdown(m.deadline, Date.now())))
           .child(div().id("countdown-centi").font_family("Digital-7 Mono").text_size(13).line_height(1).text_color(tone).frames(CENTI, 20));
       return h_flex().h(33).gap(8).items_center()
-        .child(div().w(28).flex_none().font_family(MINCHO).font_weight(700).text_size(12).text_color(C.white).child("電源"))
+        .child(div().w(28).flex_none().font_family(mincho()).font_weight(700).text_size(12).text_color(C.white).child("電源"))
         .child(v_flex().flex_1().gap(0)
           .child(h_flex().gap(6).items_center()
-            .child(div().font_family(MINCHO).font_weight(700).text_size(10).text_color(tone).child("活動限界"))
+            .child(div().font_family(mincho()).font_weight(700).text_size(10).text_color(tone).child("活動限界"))
             .child(unit(`内部電源 BATT ${battery.percent}%`, tone)))
           .child(clock));
     })();
@@ -145,7 +145,7 @@ export function commandDeck(view) {
     .child(h_flex().flex_1().min_h(0).px(16).gap(24).items_center()
       .when(view.deckWidth >= 1150, el => el.child(v_flex().w(255).h_full().flex_none().items_center().justify_center().gap(0)
         .child(div().font_family(MONO).text_size(9).text_color(C.orange).child("汎用作業支援システム / CONTROL 01"))
-        .child(div().font_family(MINCHO).font_weight(900).text_size(43).line_height(1.2).text_color(C.white).child("中央管制"))
+        .child(div().font_family(mincho()).font_weight(900).text_size(43).line_height(1.2).text_color(C.white).child("中央管制"))
         .child(h_flex().gap(8).items_center()
           .child(div().h(5).w(33).bg(C.green))
           .child(div().text_size(11).font_weight(700).text_color(C.green).child("MULTI-AGENT OPERATIONS")))))

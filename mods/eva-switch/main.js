@@ -19,7 +19,7 @@ import {
   props,
   spaces,
 } from "herdr";
-import { C, MINCHO, MONO, badge, hazard, motion } from "./eva.js";
+import { C, mincho, MONO, badge, hazard, motion } from "./eva.js";
 import { card, step } from "./plan.js";
 
 const TOP = 64;
@@ -149,7 +149,7 @@ export default class SwitchHint extends View {
       .gap(4)
       .child(
         div()
-          .font_family(MINCHO)
+          .font_family(mincho())
           .font_weight(900)
           .text_size(22)
           .line_height(1)

@@ -5,7 +5,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 // setBadge arrived in Herdr 0.1.16: a named import would fail to load on older versions.
 import * as herdr from "herdr";
-import { C, MINCHO, MONO, TONE, LABEL, cut, fill, stroke, line, hazard, blink, motion, unzoom } from "./eva.js";
+import { C, mincho, MONO, TONE, LABEL, cut, fill, stroke, line, hazard, blink, motion, unzoom } from "./eva.js";
 import { startSync, syncRate, transcriptStats, agentVersion, formatSize } from "./sync.js";
 
 const DIGITAL = "Digital-7 Mono";
@@ -126,7 +126,7 @@ export default class Agents extends View {
   // The lit status tab; with `all`, the four of them, unlit ones outlined.
   tabs(status, all) {
     const tab = (s) => div().flex_none().px(6).h(20).flex().items_center()
-      .font_family(MINCHO).font_weight(700).text_size(13).line_height(1)
+      .font_family(mincho()).font_weight(700).text_size(13).line_height(1)
       .when(s === status, (d) => d.bg(TONE[s]).text_color(C.ink))
       .when(s !== status, (d) => d.border(1).border_color(C.dim + "66").text_color(C.dim))
       .child(LABEL[s]);
@@ -296,7 +296,7 @@ export default class Agents extends View {
     // Blocked, the number gives way to a blinking 警告; the gauge still shows the rate.
     const number = (size) => blocked
       ? blink(`warn-${a.address}`, h_flex().gap(6).items_end()
-        .child(div().font_family(MINCHO).font_weight(700).text_size(Math.round(size * 0.62)).line_height(1).text_color(C.red).child("警告"))
+        .child(div().font_family(mincho()).font_weight(700).text_size(Math.round(size * 0.62)).line_height(1).text_color(C.red).child("警告"))
         .child(div().pb(2).text_size(11).font_weight(700).line_height(1).text_color(C.orange).child("WARNING")))
       : h_flex().gap(3).items_end()
         .child(div().font_family(DIGITAL).text_size(size).line_height(1).whitespace_nowrap().text_color(tone).child(value))
@@ -330,7 +330,7 @@ export default class Agents extends View {
     // (idle ones are the ones people look at). Muted, no gauge: when auto-compact fires isn't known.
     const counts = transcriptStats(a.address);
     const record = (kanji, text) => h_flex().gap(4).items_end().line_height(1)
-      .child(div().font_family(MINCHO).font_weight(700).text_size(9).text_color(C.muted).child(kanji))
+      .child(div().font_family(mincho()).font_weight(700).text_size(9).text_color(C.muted).child(kanji))
       .child(div().font_family(MONO).text_size(9).text_color(C.muted).child(text));
     const records = counts && [record("圧縮", counts.compacts == null ? "--" : String(counts.compacts).padStart(2, "0")), record("記録", formatSize(counts.bytes))];
     // The session's CLI version beside T+, orange once the installed claude is newer (restart to update).
@@ -346,11 +346,11 @@ export default class Agents extends View {
           .child(this.tabs(status, col >= 400)))
         .child(div().flex_1())
         .when(above, el => el.child(h_flex().h(12).flex_none().gap(6).items_end()
-          .child(div().font_family(MINCHO).font_weight(700).text_size(12).line_height(1).text_color(C.white).child("同調率"))
+          .child(div().font_family(mincho()).font_weight(700).text_size(12).line_height(1).text_color(C.white).child("同調率"))
           .child(div().text_size(8).font_weight(700).line_height(1).text_color(C.orange).child("SYNC RATE"))))
         .child(h_flex().h(above ? rh - 15 : rh).flex_none().gap(8).items_end().min_w(0)
           .when(label, el => el.child(v_flex().w(46).flex_none().pb(3).gap(3).line_height(1)
-            .child(div().font_family(MINCHO).font_weight(700).text_size(12).text_color(C.white).child("同調率"))
+            .child(div().font_family(mincho()).font_weight(700).text_size(12).text_color(C.white).child("同調率"))
             .child(div().text_size(8).font_weight(700).text_color(C.orange).child("SYNC RATE"))))
           .child(h_flex().flex_1().min_w(0).justify_end().child(number(size))))
         .child(gauge));
@@ -516,7 +516,7 @@ export default class Agents extends View {
           cx.notify();
         })
         .child(div().truncate().font_weight(700).text_size(10.5).text_color(t[g.status] ?? t.dim)
-          .when(byPriority || g.id === "pinned", (el) => el.font_family(MINCHO).text_size(13))
+          .when(byPriority || g.id === "pinned", (el) => el.font_family(mincho()).text_size(13))
           .child((g.label ?? "").toUpperCase()))
         .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(div().flex_1())
@@ -552,7 +552,7 @@ export default class Agents extends View {
             .flex_none()
             .items_end()
             .gap(8)
-            .child(div().font_family(MINCHO).font_weight(700).text_size(32).line_height(1).mb(-2).text_color(C.white).child("稼働体"))
+            .child(div().font_family(mincho()).font_weight(700).text_size(32).line_height(1).mb(-2).text_color(C.white).child("稼働体"))
             .child(div().text_size(10.5).line_height(1).font_weight(700).text_color(C.orange).child("AGENTS"))
             .child(div().flex_1())
             .child(div().absolute().left(14).right(14).bottom(4).h(10).child(line([[0, 9], [this.width - 46, 9], [this.width - 30, 0]], C.orange)))

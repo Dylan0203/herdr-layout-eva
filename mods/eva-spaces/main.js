@@ -6,7 +6,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
-import { C, MINCHO, MONO, cut, fill, line, badge, warning, unzoom } from "./eva.js";
+import { C, mincho, MONO, cut, fill, line, badge, warning, unzoom } from "./eva.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -552,7 +552,7 @@ export default class Spaces extends View {
         .items_end().text_color(C.dim)
         .when(collapsed, el => el.pl(0).pr(0).items_center().justify_center())
         .when(!collapsed, el => el
-          .child(div().font_family(MINCHO).font_weight(700).text_size(30).line_height(1).mb(-2).text_color(C.white).child("作業区画"))
+          .child(div().font_family(mincho()).font_weight(700).text_size(30).line_height(1).mb(-2).text_color(C.white).child("作業区画"))
           .child(div().text_size(10.5).line_height(1).font_weight(700).text_color(C.orange).child("SPACES"))
           .child(div().absolute().left(14).right(14).bottom(4).h(10).child(line([[0, 9], [this.width - 46, 9], [this.width - 30, 0]], C.orange)))
           .child(div().flex_1()))

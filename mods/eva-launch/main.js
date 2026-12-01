@@ -7,7 +7,7 @@
 import { View, div, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, closeOverlay } from "herdr";
-import { C, MINCHO, MONO, fill, unzoom } from "./eva.js";
+import { C, mincho, MONO, fill, unzoom } from "./eva.js";
 
 // The card's one accent: bands, rules and the caption.
 const ACCENT = C.white;
@@ -140,7 +140,7 @@ export default class Launch extends View {
               })
               .child(
                 div()
-                  .font_family(MINCHO)
+                  .font_family(mincho())
                   .font_weight(900)
                   .text_size(big)
                   .line_height(1)

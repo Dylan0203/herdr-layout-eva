@@ -1,7 +1,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings } from "herdr";
-import { C, MINCHO } from "./eva.js";
+import { C, mincho } from "./eva.js";
 
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -209,7 +209,7 @@ export default class Changes extends View {
         if (e.key === "escape" && this.typing) { this.typing = false; this.handle.focus(); cx.stop_propagation(); cx.notify(); }
       })
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color("#ff6a0059")
-        .child(h_flex().gap(8).items_end().child(div().font_family(MINCHO).font_weight(700).text_size(20).line_height(1).mb(-2).text_color(C.white).child("変更")).child(div().text_size(10).line_height(1).font_weight(700).text_color(C.orange).child("CHANGES")))
+        .child(h_flex().gap(8).items_end().child(div().font_family(mincho()).font_weight(700).text_size(20).line_height(1).mb(-2).text_color(C.white).child("変更")).child(div().text_size(10).line_height(1).font_weight(700).text_color(C.orange).child("CHANGES")))
         .child(div().px(5).py(1).border_1().border_color(C.purple).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
