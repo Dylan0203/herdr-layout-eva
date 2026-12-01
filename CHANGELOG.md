@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-02
+
+_tracks tag `v0.12.0`_
+
+### Added
+- The update toast now stays up until you close it, instead of vanishing after Herdr's 5 second timeout, so the daily update notice is hard to miss.
+- Every EVA toast has a × in its top right corner that closes it without running its action.
+- The command deck's top strip shows the layout version (such as `v0.12.0`) at its far right, turning orange as `v0.12.0 → v0.13.0` once a newer release is out, and clicking it then opens the releases page.
+
 ## [0.11.0] - 2026-12-02
 
 _tracks tag `v0.11.0`_
