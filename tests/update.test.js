@@ -5,6 +5,7 @@ import {
   due,
   DAY,
   updateNotice,
+  versionLabel,
 } from "../mods/eva-chrome/update.js";
 import { VERSION } from "../mods/eva-chrome/version.js";
 
@@ -65,6 +66,30 @@ describe("updateNotice", () => {
     const { timeout } = updateNotice("0.11.0");
     expect(Number.isFinite(timeout)).toBe(true);
     expect(timeout).toBeGreaterThanOrEqual(30 * DAY);
+  });
+});
+
+describe("versionLabel", () => {
+  it("平常只顯示目前版本", () => {
+    expect(versionLabel("0.11.0", null)).toEqual({
+      text: "v0.11.0",
+      newer: false,
+    });
+    expect(versionLabel("0.11.0", "0.11.0")).toEqual({
+      text: "v0.11.0",
+      newer: false,
+    });
+  });
+
+  it("GitHub 上有比較新的版本時顯示箭頭和新版", () => {
+    expect(versionLabel("0.11.0", "0.12.0")).toEqual({
+      text: "v0.11.0 → v0.12.0",
+      newer: true,
+    });
+  });
+
+  it("本機比 GitHub 新（還沒發 release）時不算", () => {
+    expect(versionLabel("0.12.0", "0.11.0").newer).toBe(false);
   });
 });
 

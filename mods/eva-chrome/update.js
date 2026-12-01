@@ -26,6 +26,15 @@ export const updateNotice = (latest) => ({
   action: { name: "eva-chrome.releases" },
 });
 
+// The command deck's strip: the installed version, plus the newer one once a check found it.
+export function versionLabel(current, latest) {
+  const newer = isNewer(latest, current);
+  return {
+    text: newer ? `v${current} → v${latest}` : `v${current}`,
+    newer,
+  };
+}
+
 export const releaseVersion = (release) =>
   /^v?(\d+\.\d+\.\d+)$/.exec(release?.tag_name ?? "")?.[1] ?? null;
 
@@ -50,6 +59,10 @@ const load = (key) => {
 };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
+// Read on every render: the last checked release survives restarts in localStorage.
+export const updateLabel = () =>
+  versionLabel(VERSION, load("eva.update.latest"));
+
 async function check() {
   if (!due(load("eva.update.checkedAt"), Date.now())) return;
   save("eva.update.checkedAt", Date.now());
@@ -58,6 +71,7 @@ async function check() {
   });
   if (!res.ok) return;
   const latest = releaseVersion(await res.json());
+  if (latest) save("eva.update.latest", latest);
   if (!isNewer(latest, VERSION) || load("eva.update.notified") === latest) return;
   save("eva.update.notified", latest);
   notify(updateNotice(latest));

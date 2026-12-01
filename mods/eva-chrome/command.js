@@ -1,8 +1,9 @@
 import { div, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, spaces, shared, setShared } from "herdr";
+import { agents, spaces, shared, setShared, run } from "herdr";
 import { C, mincho, MONO, line, motion, fill, cut, unzoom } from "./eva.js";
 import { machine, formatBytes, countdown } from "./machine.js";
+import { updateLabel } from "./update.js";
 
 // Hundredths for the 活動限界 clock: one lap a second, run natively by frames().
 const CENTI = Array.from({ length: 50 }, (_, i) => `:${String(98 - i * 2).padStart(2, "0")}`);
@@ -130,6 +131,7 @@ export function commandDeck(view) {
   const blocked = list.filter(a => a.status === "blocked").length;
   const standby = list.filter(a => a.status !== "working" && a.status !== "blocked").length;
   const current = spaces().find(s => s.active);
+  const version = updateLabel();
   return v_flex().id("command-deck").size_full().bg("#0f0a189e").overflow_hidden().border_b(2).border_color(C.purple)
     .on_size_change((size, cx) => {
       const width = unzoom(size.width);
@@ -141,7 +143,11 @@ export function commandDeck(view) {
     .child(h_flex().h(18).flex_none().bg(blocked ? C.red : C.deep).border_b(1).border_color(C.red).px(12).items_center().gap(12).text_size(10).font_weight(700).text_color(blocked ? C.ink : C.red)
       .child(div().child("HERDR / COMMAND INTERFACE"))
       .child(div().flex_1().truncate().child(`作戦区域  ${current?.name?.toUpperCase() ?? "NO ACTIVE SPACE"}`))
-      .child(div().child(blocked ? "人間の判断が必要 / ACTION REQUIRED" : "自律運転 / AUTONOMOUS OPERATION")))
+      // Then the layout version, one space after, in the strip's color; orange and a link to the releases once a newer one is out.
+      .child(h_flex().flex_none().gap(3)
+        .child(div().child(blocked ? "人間の判断が必要 / ACTION REQUIRED" : "自律運転 / AUTONOMOUS OPERATION"))
+        .child(div().id("deck-version").flex_none().when(version.newer && !blocked, el => el.text_color(C.orange).cursor_pointer().on_click(() => run("eva-chrome.releases", {})))
+          .child(version.text))))
     .child(h_flex().flex_1().min_h(0).px(16).gap(24).items_center()
       .when(view.deckWidth >= 1150, el => el.child(v_flex().w(255).h_full().flex_none().items_center().justify_center().gap(0)
         .child(div().font_family(MONO).text_size(9).text_color(C.orange).child("汎用作業支援システム / CONTROL 01"))
