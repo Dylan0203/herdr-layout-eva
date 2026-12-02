@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.1] - 2026-12-02
+
+_tracks tag `v0.12.1`_
+
+### Added
+- Merged Herdr 0.1.18 default mod changes into eva-files, eva-changes and eva-spaces: git status scans are now shared per repo and pause while the window is unfocused, and a main or master branch no longer shows on a space row.
+
 ## [0.12.0] - 2026-12-02
 
 _tracks tag `v0.12.0`_
