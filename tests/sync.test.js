@@ -13,6 +13,7 @@ import {
   claudeVersion,
   isOlder,
   windowsReading,
+  piReading,
 } from "../mods/eva-agents/sync.js";
 
 const line = (o) => JSON.stringify(o);
@@ -278,5 +279,47 @@ describe("windowsReading", () => {
   it("settings 空字串當作沒有設定；有 autoCompactWindow 時照它算", () => {
     expect(windowsReading(claude({ settings: "" }), undefined).rate).toBeCloseTo(75);
     expect(windowsReading(claude({ settings: JSON.stringify({ autoCompactWindow: 500000 }) }), undefined).rate).toBeCloseTo(50);
+  });
+});
+
+describe("piReading", () => {
+  const pi = (usage, extra = {}, fields = {}) =>
+    line({ type: "message", message: { role: "assistant", model: "deepseek/deepseek-v4.1-flash-1017", provider: "openrouter", usage, ...fields }, ...extra });
+
+  it("uses the last assistant message's input plus cache as used", () => {
+    const text = [
+      pi({ input: 10, cacheRead: 0, cacheWrite: 0 }),
+      pi({ input: 1000, cacheRead: 2000, cacheWrite: 0 }),
+    ].join("\n");
+    expect(piReading(text)).toEqual({ used: 3000, model: "deepseek/deepseek-v4.1-flash-1017", provider: "openrouter" });
+  });
+
+  it("skips sidechain, synthetic, and messages without usage", () => {
+    const text = [
+      pi({ input: 400000, cacheRead: 0, cacheWrite: 0 }),
+      pi({ input: 900000, cacheRead: 0, cacheWrite: 0 }, { isSidechain: true }),
+      line({ type: "message", message: { role: "assistant", model: "<synthetic>", usage: { input: 999999 } } }),
+      line({ type: "message", message: { role: "assistant", model: "deepseek/deepseek-v4.1-flash-1017" } }),
+      line({ type: "user", message: { role: "user", content: "hi" } }),
+    ].join("\n");
+    expect(piReading(text).used).toBe(400000);
+  });
+
+  it("no usable message means no reading", () => {
+    expect(piReading("")).toBeNull();
+    expect(piReading(line({ type: "user", message: { role: "user", content: "hi" } }))).toBeNull();
+  });
+
+  it("skips aborted and error turns", () => {
+    const text = [
+      pi({ input: 1000, cacheRead: 0, cacheWrite: 0 }),
+      pi({ input: 0, cacheRead: 0, cacheWrite: 0 }, {}, { stopReason: "aborted" }),
+      pi({ input: 900000, cacheRead: 0, cacheWrite: 0 }, {}, { stopReason: "error" }),
+    ].join("\n");
+    expect(piReading(text).used).toBe(1000);
+  });
+
+  it("skips zero-usage turns instead of reading an empty window", () => {
+    expect(piReading(pi({ input: 0, cacheRead: 0, cacheWrite: 0 }))).toBeNull();
   });
 });

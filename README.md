@@ -19,7 +19,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
 - `mods/`: the eleven mods the layout draws with. Eight are cloned from Herdr's shipped mods, with behavior unchanged and only the look replaced; `eva-launch`, `eva-toast` and `eva-switch` are new.
   - `eva-chrome`: the command deck with its agent counts, native animated signal field (`command.js`) and 機体状態 HOST panel (`machine.js`, with `host.ps1` on Windows), the daily update check (`update.js`, with the installed version in `version.js`), sidebar brand row and local clock. It also holds `wallpaper.png`.
   - `eva-spaces`: 作業区画 SPACES, with branch, ahead/behind and a status label.
-  - `eva-agents`: 稼働体 AGENTS cards, with the SYNC RATE gauge (`sync.js`, with `win.ps1` on Windows). The readout uses the Digital-7 Mono font in `fonts/`, by Sizenko Alexander of [Style-7](http://www.styleseven.com), freeware for non-commercial use. Beside it sits a subset of Shippori Mincho by the [Shippori Mincho Project Authors](https://github.com/fontdasu/ShipporiMincho) (SIL OFL, with `OFL.txt`), which the titles use on every system but macOS.
+  - `eva-agents`: 稼働体 AGENTS cards, with the SYNC RATE gauge (`sync.js`, with `agy.py` for Antigravity and `win.ps1` on Windows). The readout uses the Digital-7 Mono font in `fonts/`, by Sizenko Alexander of [Style-7](http://www.styleseven.com), freeware for non-commercial use. Beside it sits a subset of Shippori Mincho by the [Shippori Mincho Project Authors](https://github.com/fontdasu/ShipporiMincho) (SIL OFL, with `OFL.txt`), which the titles use on every system but macOS.
   - `eva-tabs`: the tab bar.
   - `eva-pane`: the slanted pane header.
   - `eva-status`: the status bar, with the agent count, NEEDS YOU and the MOTION toggle. MOTION off stills every animation: the signal field and the warning blink.
@@ -33,6 +33,7 @@ All art is original vector work. It recreates a mood (colors, type, shapes), not
 - herdr-app 0.1.16 or newer. `eva-spaces` stops folder watches with 0.1.16's `cancel()`, and `eva-toast` needs 0.1.15's layout `toast` field. A pane name given with Rename shows in the pane header from 0.1.17. The mods are clones of Herdr's shipped mods, so a later Herdr may need its changes merged in.
 - macOS, or Windows 11 (the Windows paths were written and tried there only, from PowerShell and fish (Cygwin) terminals). The titles use Hiragino Mincho ProN on macOS and the bundled Shippori Mincho everywhere else. Windows support is community-maintained; it isn't tested by the author.
 - For SYNC RATE on macOS: `sqlite3` and `jq` on PATH (both ship with macOS). On Windows: Windows PowerShell 5.1, which ships with Windows.
+- For SYNC RATE from Antigravity: `python3` on PATH (macOS ships it with the developer tools). On a Mac without them, `/usr/bin/python3` is a stub: the rate stays `---.-` rather than opening the developer-tools installer.
 
 ## Install
 
@@ -65,10 +66,12 @@ It copies the new mods and theme over yours, and asks before replacing a `layout
 
 For SYNC RATE, `eva-agents` does the following every 15 seconds for each local agent:
 
-- It runs `pgrep`, `ps`, `lsof`, `grep`, `tail`, `sqlite3` (read-only) and `jq` to find the agent's session.
+- It runs `pgrep`, `ps`, `lsof`, `grep`, `tail`, `sqlite3` (read-only), `jq` and `python3` to find the agent's session.
 - **Claude Code:** it reads `~/.claude/sessions/<pid>.json` (including the session's version), the last few MB of that session's transcript under `~/.claude/projects/`, and `~/.claude/settings.json`. For 圧縮 and 記録 it takes the transcript's size and scans the bytes appended since the last poll for compaction markers. The first poll after Herdr starts greps each transcript once in full, which takes about 40 seconds for a 4.6 GB one. If that scan fails, the card shows `圧縮 --` instead of retrying every poll.
 - **Codex:** it reads `~/.codex/state_*.sqlite` and the session's rollout file.
 - **OpenCode:** it reads `~/.local/share/opencode/opencode.db` and `~/.cache/opencode/models.json`.
+- **pi:** it reads the live session jsonl under `~/.pi/agent/sessions/` and `~/.pi/agent/models-store.json`; only the last assistant message's token counts and model.
+- **Antigravity:** it reads `~/.gemini/antigravity-cli/conversations/<id>.db` (read-only) through `python3` and `agy.py`, the `presence/<id>.lock` that names the conversation, and `~/.gemini/antigravity-cli/cache/last_conversations.json` when the conversation isn't open; only the last request's token counts and window.
 - It reads only token counts, session ids, compaction markers, file sizes and versions.
 - Every 10 minutes, while a Claude Code agent is open, it runs `claude --version` in a login shell to find the installed version.
 
@@ -77,7 +80,7 @@ On Windows, `eva-agents` does this instead, every 20 seconds, in one `powershell
 - It lists the running processes (`Get-CimInstance Win32_Process`: names, command lines and start times) to find each agent below its terminal's shell. It needs no `sqlite3` or `jq`.
 - **Claude Code:** it reads the same files as above. For 圧縮 it scans only the bytes appended since the last poll; a transcript already over 2 GB when first read gets no compaction count, and its card shows `圧縮 --`.
 - **Codex:** it reads the newest rollout under `~/.codex/sessions/` for the agent's folder, or the one named by `resume <id>`, looking only at the 40 most recently written.
-- OpenCode isn't read.
+- OpenCode, pi and Antigravity aren't read.
 - It reads only token counts, session ids, compaction markers, file sizes and versions.
 - Every 10 minutes, while a Claude Code agent is open, it runs `cmd /c claude --version` to find the installed version.
 
@@ -90,7 +93,8 @@ The only network call is the update check: once a day `eva-chrome` asks `api.git
 - 機体状態 HOST shows when the command deck is at least 1400 px wide. It shows thermal throttling, not °C: Apple Silicon has no temperature reading without `sudo`. On battery, the power row becomes a 活動限界 countdown from macOS's estimate, red under 20%. While charging, it shows the watts going into the battery; the number disappears while macOS briefly pauses charging. The countdown reads 計測中 until macOS has an estimate, which can take a minute or two after unplugging.
 - On Windows, 冷却 THERM is the CPU's current speed limit against its top speed (`THROTTLED n%` below 100%), not a temperature. Windows has no memory-pressure level, so memory goes red from 90% used. On battery the countdown is Windows's own estimate. There are no charging watts.
 - SYNC RATE for Claude Code measures against 1M tokens. For a smaller budget, set `autoCompactWindow` in `~/.claude/settings.json` (or per model under `modelSettings`); note that Claude Code then also auto-compacts at that size. A non-number such as `"auto"` counts as unset.
-- SYNC RATE covers local Claude Code, Codex and OpenCode agents. Others, and agents on other machines, show `---.-`. On Windows it covers Claude Code and Codex only, and agents running inside WSL are untested.
+- SYNC RATE covers local Claude Code, Codex, OpenCode, pi and Antigravity agents. Others, and agents on other machines, show `---.-`. On Windows it covers Claude Code and Codex only, and agents running inside WSL are untested.
+- pi's rate uses the session created when its process started, else the newest jsonl for its folder: a resumed session, or several pi agents in one folder, can pick the same file. Antigravity maps exactly through its presence lock, but needs `python3`.
 - A fresh OpenCode shows `---.-` until its first reply.
 - Two OpenCode agents, or two fresh Codex agents, in the same folder show the same rate.
 - `T+4m` on a card is the time since the agent's state last changed. On the first run every agent is stamped "now".

@@ -1,18 +1,20 @@
 // SYNC RATE: the percent of an agent's context window still free, read from
-// its own session files every 15 s. Local Claude Code, Codex and OpenCode; any
-// other agent (or one it can't read) has no rate (null).
+// its own session files every 15 s. Local Claude Code, Codex, OpenCode, pi and
+// Antigravity (agy); any other agent (or one it can't read) has no rate (null).
 // Adapted from FunnyQ/herdr-layout-p5's sp-context.js.
 //
 // Reads: ~/.claude/sessions/<pid>.json, the session's jsonl (its last few MB,
 // plus a compaction count over bytes appended since the last poll), ~/.claude/settings.json; for Codex, ~/.codex/state_*.sqlite and its
 // rollout file; for OpenCode, ~/.local/share/opencode/opencode.db (read-only)
-// and ~/.cache/opencode/models.json. Runs pgrep, ps, lsof, sqlite3, grep, jq,
-// and `claude --version` (every 10 min) to flag Claude Code sessions older than
-// the installed CLI.
+// and ~/.cache/opencode/models.json; for pi, the live session jsonl under
+// ~/.pi/agent/sessions/ and ~/.pi/agent/models-store.json; for Antigravity,
+// ~/.gemini/antigravity-cli/conversations/<id>.db (read-only, via agy.py).
+// Runs pgrep, ps, lsof, sqlite3, grep, jq, python3 and `claude --version`
+// (every 10 min) to flag Claude Code sessions older than the installed CLI.
 // Nothing leaves the machine.
 //
 // Windows: one PowerShell run of win.ps1 per poll does the same reads (Claude Code and Codex;
-// Codex via its rollout files, no sqlite3; OpenCode isn't read) and hands back the raw lines,
+// Codex via its rollout files, no sqlite3; OpenCode, pi and Antigravity aren't read) and hands back the raw lines,
 // which the parsers below turn into a rate. Windows pids, so a fish.exe that nests more fish.exe
 // still leads to its agent.
 
@@ -152,8 +154,14 @@ async function lastMatching(file, needle, parse) {
 const COMPACT = '"subtype":"compact_boundary"';
 const FIRST_SCAN = 600000;
 const scans = new Map();
+// BSD/macOS stat names the size format differently from GNU stat: try each, as
+// the mod can't ask Node which one is installed.
+const fileSize = async (file) => {
+  const size = Number(await sh("stat", ["-f", "%z", file]).catch(() => ""));
+  return Number.isFinite(size) && size > 0 ? size : Number(await sh("stat", ["-c", "%s", file]).catch(() => ""));
+};
 export async function transcript(file) {
-  const size = Number(await sh("stat", ["-f", "%z", file]));
+  const size = await fileSize(file);
   if (!size) return null;
   const seen = scans.get(file);
   if (seen?.compacts === null) return { compacts: null, bytes: size };
@@ -315,6 +323,118 @@ const opencodeWindow = rememberFound(
     null,
 );
 
+// pi writes one jsonl per session under a folder named after the cwd, and the
+// filename starts with that session's UTC creation time. A fresh agent's
+// session was created when its process started; with several pi agents in one
+// folder, take that one, else the most recently written file (a resumed session).
+const piSessions = (cwd) =>
+  `${home()}/.pi/agent/sessions/--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
+const piCreated = (file) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})/.exec(file.split("/").pop() ?? "");
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0;
+};
+// Model context windows: every provider's models in the agent's own store,
+// reloaded when the file's size changes, keyed by provider and model.
+let piWindows, piStamp = -1;
+const piWindow = async (provider, model) => {
+  const file = `${home()}/.pi/agent/models-store.json`;
+  const size = await fileSize(file);
+  if (piWindows === undefined || size !== piStamp) {
+    try {
+      const store = JSON.parse(await readTextFile(file));
+      const next = new Map();
+      for (const [name, entry] of Object.entries(store ?? {}))
+        for (const model of entry?.models ?? [])
+          if (model?.id && model.contextWindow > 0) {
+            next.set(`${name}\n${model.id}`, model.contextWindow);
+            if (!next.has(model.id)) next.set(model.id, model.contextWindow);
+          }
+      // Mark the size only once the parse landed: a mid-write store is retried.
+      piWindows = next;
+      piStamp = size;
+    } catch {
+      if (piWindows === undefined) piWindows = new Map();
+    }
+  }
+  return piWindows.get(`${provider}\n${model}`) ?? piWindows.get(model) ?? piWindows.get(model?.split("/").pop()) ?? null;
+};
+
+// pi's last assistant message: input is only what wasn't cached, so the context
+// sent is input plus the cache read and written (as the Claude Code reader counts it).
+export function piReading(text) {
+  const last = rows(text)
+    .filter((r) => {
+      const m = r.message;
+      return r.type === "message" && m?.role === "assistant" && m.usage && m.model !== "<synthetic>" && !r.isSidechain
+        && m.stopReason !== "aborted" && m.stopReason !== "error";
+    })
+    .at(-1);
+  if (!last) return null;
+  const { usage, model, provider } = last.message;
+  const used = (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+  // A turn cut short reports zero tokens: it would read as an empty window.
+  return Number.isFinite(used) && used > 0 ? { used, model, provider } : null;
+}
+
+async function pi(pid, address, t) {
+  const argv = await sh("ps", ["-o", "command=", "-p", pid]);
+  if (!/\bpi\b|pi-coding-agent/.test(argv)) return null; // a shell between the terminal and pi
+  // The process's own folder: a shell can cd elsewhere after pi started in it.
+  const cwd = (await sh("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"]).catch(() => "")).split("\n").find((l) => l.startsWith("n"))?.slice(1)
+    || t?.cwd || t?.foreground?.cwd;
+  if (!cwd) return null;
+  const files = (await sh("sh", ["-c", 'ls -t "$1"/*.jsonl 2>/dev/null | head -n 50', "sh", piSessions(cwd)])).split("\n").filter(Boolean);
+  if (!files.length) return null;
+  const start = Date.now() - elapsedMs(await sh("ps", ["-o", "etime=", "-p", pid]));
+  const near = files.filter((f) => Math.abs(piCreated(f) - start) < 120000)
+    .sort((a, b) => Math.abs(piCreated(a) - start) - Math.abs(piCreated(b) - start))[0];
+  const file = near ?? files[0];
+  const reading = await lastMatching(file, '"usage"', piReading);
+  if (!reading) return null;
+  const window = await piWindow(reading.provider, reading.model);
+  return window ? left(reading.used, window) : null;
+}
+
+// Antigravity settles a conversation's usage into the latest model request's
+// gen_metadata row: the used and window tokens (fields 1.9.10.1 and 1.9.10.4).
+// A live CLI holds its conversation's presence lock, which names its db.
+const agyHome = () => `${home()}/.gemini/antigravity-cli`;
+async function agyConversation(pid, t) {
+  const fds = await sh("lsof", ["-p", String(pid), "-Fn"]).catch(() => "");
+  const lock = fds.split("\n").find((l) => l.startsWith("n") && /\/presence\/[0-9a-f-]+\.lock$/.test(l));
+  if (lock) return lock.slice(lock.lastIndexOf("/") + 1, -".lock".length);
+  // Closed (between turns): the last conversation for the process's own folder.
+  const cwd = (await sh("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"]).catch(() => "")).split("\n").find((l) => l.startsWith("n"))?.slice(1)
+    || t?.cwd || t?.foreground?.cwd;
+  if (!cwd) return null;
+  try {
+    const map = JSON.parse(await readTextFile(`${agyHome()}/cache/last_conversations.json`));
+    return map?.[cwd] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// On macOS /usr/bin/python3 is a stub until the developer tools are installed:
+// running it opens the installer dialog, so ask xcode-select first.
+async function python3() {
+  if (window()?.platform !== "macos") return "python3";
+  return (await sh("xcode-select", ["-p"]).catch(() => "")).trim() ? "python3" : null;
+}
+
+async function agy(pid, address, t) {
+  const argv = await sh("ps", ["-o", "command=", "-p", pid]);
+  if (!/\bagy\b/.test(argv)) return null; // a shell between the terminal and agy
+  const id = await agyConversation(pid, t);
+  if (!id) return null;
+  const py = await python3();
+  if (!py) return null;
+  const r = await exec(py, [`${appHome()}/mods/eva-agents/agy.py`, `${agyHome()}/conversations/${id}.db`], { timeout: 10000 }).catch(() => null);
+  if (!r || r.code !== 0) return null;
+  const [used, window] = r.stdout.trim().split(/\s+/).map(Number);
+  return window > 0 && Number.isFinite(used) ? left(used, window) : null;
+}
+
 async function opencode(pid) {
   const argv = await sh("ps", ["-o", "command=", "-p", pid]);
   if (!/\bopencode\b/.test(argv) || /\bserve\b/.test(argv)) return null;
@@ -361,7 +481,7 @@ async function installedClaude() {
   );
 }
 
-const READERS = { claude, codex, opencode };
+const READERS = { claude, codex, opencode, pi, antigravity: agy, agy };
 
 /** The agent's sync rate (0–100), or null when unknown. */
 export const syncRate = (address) => rates.get(address) ?? null;
@@ -441,7 +561,7 @@ async function poll() {
     try {
       let value = null;
       for (const pid of await descendants(t.pid)) {
-        value = await READERS[t.program.key](pid, t.address).catch(() => null);
+        value = await READERS[t.program.key](pid, t.address, t).catch(() => null);
         if (value != null) break;
       }
       value == null ? rates.delete(t.address) : rates.set(t.address, value);
