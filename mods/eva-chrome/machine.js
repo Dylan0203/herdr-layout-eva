@@ -209,8 +209,10 @@ export const machine = () => state;
 
 export function startMachine(cx) {
   cx.spawn(async (cx) => {
-    const onWindows = window()?.platform === "windows";
+    let onWindows = null;
     for (;;) {
+      // `== null` guards against both null and undefined.
+      onWindows ??= window() == null ? null : window().platform === "windows";
       try {
         state = onWindows
           ? snapshotWindows(await readWindows(), state, Date.now())

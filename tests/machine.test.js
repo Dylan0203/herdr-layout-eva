@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   parseBattery,
   parseMemory,
@@ -15,8 +15,17 @@ import {
   winMemory,
   winThermal,
   snapshotWindows,
+  startMachine,
+  machine,
   SEP,
 } from "../mods/eva-chrome/machine.js";
+
+const herdr = vi.hoisted(() => ({}));
+vi.mock("herdr", () => ({
+  exec: (...args) => herdr.exec(...args),
+  window: () => herdr.window(),
+  appHome: () => "/app",
+}));
 
 describe("parseBattery", () => {
   it("插電時是外部電源", () => {
@@ -294,5 +303,30 @@ describe("snapshotWindows", () => {
   it("放電時用 Windows 估的秒數設下截止時間", () => {
     const state = snapshotWindows({ ...raw, ac: 0, life: 3600 }, null, 1000);
     expect(state.deadline).toBe(1000 + 60 * 60000);
+  });
+});
+
+describe("startMachine", () => {
+  it("載入時 window() 還是 null：下一輪再判斷平台，Windows 改讀 host.ps1", async () => {
+    const waits = [];
+    const commands = [];
+    herdr.window = () => (waits.length < 1 ? null : { platform: "windows" });
+    herdr.exec = async (command) => {
+      commands.push(command);
+      return { code: 0, stdout: command === "sh" ? "" : JSON.stringify(raw) };
+    };
+    const cx = {
+      notify() {},
+      sleep: async (ms) => {
+        waits.push(ms);
+        if (waits.length === 2) throw new Error("stop");
+      },
+    };
+    let polling;
+    startMachine({ spawn: (run) => (polling = run(cx)) });
+    await expect(polling).rejects.toThrow("stop");
+    expect(commands).toEqual(["sh", "powershell"]);
+    expect(waits).toEqual([5000, 8000]);
+    expect(machine().memory).toEqual({ used: 75, pressure: "normal" });
   });
 });
