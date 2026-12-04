@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.2] - 2026-12-04
+
+_tracks tag `v0.12.2`_
+
+### Added
+- Files and Changes now track Herdr 0.1.20. On Windows, Files lists OneDrive folders and names with curly quotes, works on remote Windows machines without sh, and lists folders through Linux when Herdr runs terminals in WSL.
+
+### Fixed
+- Files shows its git marks and opens previews when the repository's folder path ends in `/`.
+
 ## [0.12.1] - 2026-12-02
 
 _tracks tag `v0.12.1`_
