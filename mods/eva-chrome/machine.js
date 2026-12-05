@@ -211,8 +211,7 @@ export function startMachine(cx) {
   cx.spawn(async (cx) => {
     let onWindows = null;
     for (;;) {
-      // `== null` guards against both null and undefined.
-      onWindows ??= window() == null ? null : window().platform === "windows";
+      onWindows ??= window() ? window().platform === "windows" : null;
       try {
         state = onWindows
           ? snapshotWindows(await readWindows(), state, Date.now())
