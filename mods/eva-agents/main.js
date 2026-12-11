@@ -6,10 +6,13 @@ import { agents, terminals, panes, focused, spaces, run, theme, shared, setShare
 // setBadge arrived in Herdr 0.1.16: a named import would fail to load on older versions.
 import * as herdr from "herdr";
 import { C, mincho, MONO, TONE, LABEL, cut, fill, stroke, line, hazard, blink, motion, unzoom } from "./eva.js";
-import { startSync, syncRate, transcriptStats, agentVersion, formatSize } from "./sync.js";
+import { startSync, syncRate, syncHistory, transcriptStats, agentVersion, formatSize } from "./sync.js";
+import { trace, SPAN } from "./history.js";
 
 const DIGITAL = "Digital-7 Mono";
 const STATES = ["working", "done", "idle", "blocked"];
+// The 履歴 strip under the gauge: its height, plus the column gap above it.
+const STRIP = 18;
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -261,7 +264,7 @@ export default class Agents extends View {
   card(t, a, { name, more, pic, machine, subs, fold, pin, when, now, idle }) {
     const w = Math.max(this.width - 22, 120);
     const big = a.focused || a.status === "working" || a.status === "blocked";
-    const h = big ? 152 : 112;
+    const h = (big ? 152 : 112) + STRIP + 3;
     const inner = h - 22;
     const blocked = a.status === "blocked";
     const status = STATES.includes(a.status) ? a.status : "idle";
@@ -293,6 +296,17 @@ export default class Agents extends View {
       .children(Array.from({ length: 10 }, (_, i) => div().flex_1().h_full()
         .when(i < cells, el => el.bg(tone))
         .when(i >= cells, el => el.border(1).border_color(tone + "55"))));
+    // 履歴: the sync rate over the last SPAN as a step line, guides at the 50% / 20% tone steps.
+    // An empty frame until there is a reading, so cards keep their height.
+    const sw = Math.max(w - 36 - 34, 20);
+    const y = (rate) => 1 + (STRIP - 2) * (1 - rate / 100);
+    const points = trace(syncHistory(a.address), now, SPAN, sw, STRIP - 2).map(([px, py]) => [px, py + 1]);
+    const strip = h_flex().h(STRIP).flex_none().gap(6).items_center()
+      .child(div().w(28).flex_none().font_family(mincho()).font_weight(700).text_size(9).line_height(1).text_color(C.muted).child("履歴"))
+      .child(div().relative().w(sw).h(STRIP).flex_none().border_l(1).border_r(1).border_color(C.dim)
+        .child(line([[0, y(50)], [sw, y(50)]], C.dim + "66", 0.7))
+        .child(line([[0, y(20)], [sw, y(20)]], C.dim + "66", 0.7))
+        .when(points.length > 1, el => el.child(line(points, tone, 1.5))));
     // Blocked, the number gives way to a blinking 警告; the gauge still shows the rate.
     const number = (size) => blocked
       ? blink(`warn-${a.address}`, h_flex().gap(6).items_end()
@@ -318,7 +332,7 @@ export default class Agents extends View {
       .children(frame);
     const g = big ? 9 : 6;
     const col = w - 36;
-    const rh = inner - 18 - 20 - 15 - g;
+    const rh = inner - 18 - 20 - 15 - g - STRIP - 3;
     const fit = (label) => Math.floor((col - (label ? 54 : 0) - 17) / 2.5);
     const cap = Math.min(big ? 60 : 32, rh);
     // The label sits left of the number where that costs the number nothing;
@@ -353,7 +367,8 @@ export default class Agents extends View {
             .child(div().font_family(mincho()).font_weight(700).text_size(12).text_color(C.white).child("同調率"))
             .child(div().text_size(8).font_weight(700).text_color(C.orange).child("SYNC RATE"))))
           .child(h_flex().flex_1().min_w(0).justify_end().child(number(size))))
-        .child(gauge));
+        .child(gauge)
+        .child(strip));
   }
 
   render(cx) {
