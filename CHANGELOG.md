@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-12
+
+_tracks tag `v0.13.0`_
+
+### Added
+- Agent cards now show the last 30 minutes of SYNC RATE as a faint step line behind the number, so drift and compaction jumps are easy to see on big cards.
+- The sync-rate history draws faint dashed 50% and 20% guides, so you can see how close a card is to the orange and red thresholds.
+- The HOST panel shows 外部 and 内部 power plates that light the supply in use, with hazard stripes on battery and red under 20%.
+
 ## [0.12.3] - 2026-12-05
 
 _tracks tag `v0.12.3`_
