@@ -1,6 +1,6 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
-import { View, div, image, svg } from "gpui-kit";
+import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 // setBadge arrived in Herdr 0.1.16: a named import would fail to load on older versions.
@@ -296,9 +296,14 @@ export default class Agents extends View {
         .when(i >= cells, el => el.border(1).border_color(tone + "55"))));
     // 履歴: the sync rate over the last SPAN as a faint step-line area behind the number, from
     // under the detail row (100%) down to the gauge (0%). Nothing until there are two points.
+    // Dashed guides at 50% and 20%, where the rate's tone turns orange and red.
     const top = 54, aw = w - 36, ah = h - top - 18 - (big ? 9 : 6);
     const points = trace(syncHistory(a.address), now, SPAN, aw, ah);
+    const guides = PathBuilder.stroke(0.7).dash_array([3, 4])
+      .move_to(0, ah * 0.5).line_to(aw, ah * 0.5)
+      .move_to(0, ah * 0.8).line_to(aw, ah * 0.8).build();
     const history = points.length > 1 && div().absolute().left(14).top(top).w(aw).h(ah)
+      .child(globalThis.window.paint_path(guides, C.dim + "99").absolute().inset_0())
       .child(fill([...points, [aw, ah], [points[0][0], ah]], tone + "1a"))
       .child(line(points, tone + "73", 1.2));
     // Blocked, the number gives way to a blinking 警告; the gauge still shows the rate.
