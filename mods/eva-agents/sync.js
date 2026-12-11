@@ -17,6 +17,7 @@
 // still leads to its agent.
 
 import { terminals, exec, home, readTextFile, window, appHome } from "herdr";
+import { remember } from "./history.js";
 
 const POLL = 15000;
 // A PowerShell run costs 1-2 s.
@@ -27,6 +28,7 @@ const CLAUDE_WINDOW = 1000000;
 const rates = new Map();
 const stats = new Map();
 const versions = new Map();
+const histories = new Map();
 
 const rows = (text) =>
   text.split("\n").flatMap((line) => {
@@ -363,8 +365,20 @@ async function installedClaude() {
 
 const READERS = { claude, codex, opencode };
 
+// A failed read clears the rate but keeps the history: the strip shows the last known line.
+const record = (address, rate) => {
+  if (rate == null) rates.delete(address);
+  else {
+    rates.set(address, rate);
+    histories.set(address, remember(histories.get(address) ?? [], rate, Date.now()));
+  }
+};
+
 /** The agent's sync rate (0–100), or null when unknown. */
 export const syncRate = (address) => rates.get(address) ?? null;
+
+/** Change points [at, rate] of the agent's sync rate over the last SPAN, or []. */
+export const syncHistory = (address) => histories.get(address) ?? [];
 
 /** A Claude Code agent's compaction count and transcript bytes, or null. */
 export const transcriptStats = (address) => stats.get(address) ?? null;
@@ -416,7 +430,7 @@ async function pollWindows(live) {
     }
     raw.version ? versions.set(t.address, raw.version) : versions.delete(t.address);
     const { rate, counts } = windowsReading(raw, scans.get(raw.file));
-    rate == null ? rates.delete(t.address) : rates.set(t.address, rate);
+    record(t.address, rate);
     if (counts) {
       active.add(raw.file);
       scans.set(raw.file, { size: counts.bytes, compacts: counts.compacts });
@@ -444,13 +458,13 @@ async function poll() {
         value = await READERS[t.program.key](pid, t.address).catch(() => null);
         if (value != null) break;
       }
-      value == null ? rates.delete(t.address) : rates.set(t.address, value);
+      record(t.address, value);
     } catch {
       rates.delete(t.address);
     }
   }
   const alive = new Set(live.map((t) => t.address));
-  for (const map of [rates, stats, versions])
+  for (const map of [rates, stats, versions, histories])
     for (const address of map.keys())
       if (!alive.has(address)) map.delete(address);
 }
