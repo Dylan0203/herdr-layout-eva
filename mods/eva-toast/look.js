@@ -34,6 +34,10 @@ const LOOK = {
 
 export const look = (level) => ({ ...(LOOK[level] ?? LOOK.info) });
 
+// Kana or kanji: such a title is set in Mincho, like the plate.
+export const isJapanese = (text) =>
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text ?? "");
+
 // Herdr's "<machine> needs login; run hc machine login <machine>" body, as the
 // shipped toast reads it.
 export function loginCommand(body) {
