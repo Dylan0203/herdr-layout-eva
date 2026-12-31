@@ -8,7 +8,14 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, notify, checking } from "herdr";
 import { C, mincho, MONO, cut, fill, blink, motion, unzoom } from "./eva.js";
-import { look, loginCommand, repost, countsDown, shareLeft } from "./look.js";
+import {
+  look,
+  isJapanese,
+  loginCommand,
+  repost,
+  countsDown,
+  shareLeft,
+} from "./look.js";
 
 const PLATE_W = 58,
   PLATE_H = 50,
@@ -107,6 +114,7 @@ export default class Toast extends View {
     const title = login
       ? `${login.machine} needs a login: run`
       : (p.title ?? "");
+    const japanese = isJapanese(title);
     return h_flex()
       .id("eva-toast")
       .size_full()
@@ -139,9 +147,9 @@ export default class Toast extends View {
                   .flex_1()
                   .min_w(0)
                   .truncate()
-                  .font_family(MONO)
+                  .font_family(japanese ? mincho() : MONO)
                   .font_weight(700)
-                  .text_size(12)
+                  .text_size(japanese ? 15 : 12)
                   .text_color(C.text)
                   .child(title.toUpperCase()),
               ),

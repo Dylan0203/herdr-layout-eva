@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   look,
+  isJapanese,
   loginCommand,
   repost,
   countsDown,
@@ -51,6 +52,20 @@ describe("look", () => {
   it("不認得或沒給 level 時當成 info", () => {
     expect(look("debug")).toEqual(look("info"));
     expect(look(undefined)).toEqual(look("info"));
+  });
+});
+
+describe("isJapanese", () => {
+  it("有漢字或假名的標題用明朝體", () => {
+    expect(isJapanese("前画面無し")).toBe(true);
+    expect(isJapanese("オペレーター")).toBe(true);
+    expect(isJapanese("EVA 起動")).toBe(true);
+  });
+
+  it("純英文或沒有標題維持等寬字", () => {
+    expect(isJapanese("An agent finished")).toBe(false);
+    expect(isJapanese("café × ● 100%")).toBe(false);
+    expect(isJapanese(undefined)).toBe(false);
   });
 });
 
