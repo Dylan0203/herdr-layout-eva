@@ -6,7 +6,7 @@ A late-90s command-center HUD layout for [herdr-app](https://herdr.dev). It has 
 
 ![EVA HUD](screenshot.png)
 
-![作戦開始 card and the 区画移行 / 接続切替 switch card](motion.gif)
+![Switching agents: the title card slides in and the agents list follows, then the 作戦開始 card](motion.gif)
 
 ![機体状態 HOST panel and agent counts](host.gif)
 
