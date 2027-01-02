@@ -1,16 +1,21 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 // setBadge arrived in Herdr 0.1.16: a named import would fail to load on older versions.
 import * as herdr from "herdr";
 import { C, mincho, MONO, TONE, LABEL, cut, fill, stroke, line, hazard, blink, motion, unzoom } from "./eva.js";
 import { startSync, syncRate, syncHistory, transcriptStats, agentVersion, formatSize } from "./sync.js";
 import { trace, SPAN } from "./history.js";
+import { follow } from "./follow.js";
+import { SLIDE, reveal, slide } from "./slide.js";
 
 const DIGITAL = "Digital-7 Mono";
 const STATES = ["working", "done", "idle", "blocked"];
+// Heights of the list's rows, gaps included: gliding to a card needs to know where it will land.
+const tall = (a) => a.focused || a.status === "working" || a.status === "blocked";
+const ROW = { header: 30, card: (a) => (tall(a) ? 152 : 112) + 8, sub: 28, rail: 26 };
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -93,6 +98,9 @@ export default class Agents extends View {
   init(_props, cx) {
     if (props()?.sortMenu) return;
     this.folded = new Set();
+    this.scroll = ScrollHandle.new(); // the list's position: the focused agent is brought into view through it
+    this.followed = { key: null, at: -1 };
+    this.view = { rows: [], from: null, at: null }; // the rows last drawn, and the glide they are on
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
@@ -122,6 +130,19 @@ export default class Agents extends View {
         props: { name: a.space_name, program: a.program?.name, pane: index || null },
       });
     }
+  }
+
+  // Scrolls to the followed row: the list jumps there while each row starts from where it was on
+  // screen, and the next frame lets them ease home. With MOTION off it just jumps.
+  glide(rows, now, cx) {
+    const { at } = this.followed;
+    const viewport = this.scroll.viewport_size().height;
+    this.scroll.scroll_to_item(at);
+    if (!motion() || !viewport) { this.view = { rows, from: null, at: null }; return; }
+    const offset = this.scroll.offset().y;
+    const from = slide({ ...this.view, offset }, { rows, offset: reveal(rows, at, offset, viewport) }, now);
+    const view = this.view = { rows, from, at: null };
+    cx.timer.after(16, (cx) => { view.at = Date.now(); cx.notify(); });
   }
 
   // The lit status tab; with `all`, the four of them, unlit ones outlined.
@@ -261,8 +282,8 @@ export default class Agents extends View {
 
   card(t, a, { name, more, pic, machine, subs, fold, pin, when, now, idle }) {
     const w = Math.max(this.width - 22, 120);
-    const big = a.focused || a.status === "working" || a.status === "blocked";
-    const h = big ? 152 : 112;
+    const big = tall(a);
+    const h = ROW.card(a) - 8;
     const inner = h - 22;
     const blocked = a.status === "blocked";
     const status = STATES.includes(a.status) ? a.status : "idle";
@@ -384,6 +405,7 @@ export default class Agents extends View {
     this.announce(list, all);
     this.migratePins(all);
     const shown = focused()?.agent;
+    const target = shown ?? list.find((a) => a.focused)?.address;
     const now = Date.now();
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
@@ -403,11 +425,15 @@ export default class Agents extends View {
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
 
+    // Each child of the list with the agents it stands for, for follow().
+    const sectionOf = (a) => (a.pinned ? "pinned" : byPriority ? `sec-${rankOf(a) || RANK.idle}` : `sp-${a.space}`);
+    const family = (a) => [a.address, ...this.tree(all, a.address).map((s) => s.t.address)];
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
+      const section = sectionOf(a);
       const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
+      if (collapsed || this.folded.has(a.address)) return [{ key: a.address, h: collapsed ? ROW.rail : ROW.card(a), ids: family(a), section, el: r }];
+      return [{ key: a.address, h: ROW.card(a), ids: [a.address], section, el: r }, ...subs.map((s) => ({ key: s.t.address, h: ROW.sub, ids: [s.t.address], section, el: this.subRow(t, s, shown, byPriority) }))];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
@@ -504,7 +530,7 @@ export default class Agents extends View {
     const groups = pinned.length ? [{ id: "pinned", label: "固定", status: null, members: pinned }] : [];
     for (const a of rest) {
       const r = rankOf(a) || RANK.idle;
-      const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
+      const id = sectionOf(a);
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
       else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
     }
@@ -540,7 +566,20 @@ export default class Agents extends View {
     };
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      : groups.flatMap((g) => {
+        const open = !this.folded.has(g.id);
+        return [{ key: g.id, h: ROW.header, ids: open ? [] : g.members.flatMap(family), section: g.id, el: header(g) }, ...(open ? g.members.flatMap(withKids) : [])];
+      });
+    // Bring the focused agent into view when you switch to it; a card already in view stays put.
+    this.followed = follow(this.followed.key, rows, target);
+    if (this.followed.reveal) this.glide(rows, now, cx);
+    this.view.rows = rows.map(({ key, h }) => ({ key, h }));
+    const resting = this.view.at != null || !this.view.from;
+    // A row's wrapper holds its place for the scroll; what's inside is what glides.
+    const place = (r) => div().h(r.h).w_full().flex_none().child(v_flex().id("row-" + r.key).relative().w_full().h(r.h)
+      .top(resting ? 0 : this.view.from.get(r.key) ?? 0)
+      .transition("top", { duration: resting ? SLIDE : 0, easing: "ease-in-out" })
+      .child(r.el));
 
     return v_flex()
       .id("eva-agents")
@@ -585,7 +624,10 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+        // A block above growing, or the window resizing, shrinks this list and can push the focused agent out.
+        .on_size_change((_size, cx) => { if (this.followed.at >= 0) { this.scroll.scroll_to_item(this.followed.at); cx.notify(); } })
+        .children(rows.map(place)))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
