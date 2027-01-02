@@ -405,7 +405,8 @@ export default class Agents extends View {
     this.announce(list, all);
     this.migratePins(all);
     const shown = focused()?.agent;
-    const target = shown ?? list.find((a) => a.focused)?.address;
+    // focused().agent would keep the last agent while a plain shell has the focus; .shown is a peeked terminal.
+    const target = focused()?.shown ?? list.find((a) => a.focused)?.address;
     const now = Date.now();
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
