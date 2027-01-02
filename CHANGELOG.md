@@ -5,6 +5,21 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2027-01-03
+
+_tracks tag `v0.15.0`_
+
+### Added
+- The command deck now shows the current space and agent names on a title card over the signal field, so you can see where you are at a glance.
+- Switching to an agent whose card is out of view now glides the agents list to it, including when you come back from a plain shell.
+- **Upgrade:** Remove the switch-watch block from layouts/eva.json, then delete mods/eva-switch.
+
+### Changed
+- The switch popup card is gone because it repeated and covered the title card; changed title lines now slide in instead (not with MOTION off), and decks narrower than 560 px, which hide the field, get no large switch cue.
+
+### Fixed
+- Japanese notification titles are now set in bold Mincho instead of falling back to a sans font that clashed with the plate beside them.
+
 ## [0.14.0] - 2026-12-27
 
 _tracks tag `v0.14.0`_
