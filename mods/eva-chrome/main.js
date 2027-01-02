@@ -45,10 +45,10 @@ export default class WorkspaceChrome extends View {
     return div().id(id).size(26).flex_none().flex().items_center().justify_center().text_color(C.orange).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
-  render() {
+  render(cx) {
     const t = theme();
     const collapsed = narrow();
-    if (props()?.command) return commandDeck(this);
+    if (props()?.command) return commandDeck(this, cx);
     if (props()?.footer) {
       const now = new Date();
       const clock = [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, "0")).join(":");
