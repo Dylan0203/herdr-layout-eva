@@ -1,9 +1,10 @@
 import { div, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, spaces, shared, setShared, run } from "herdr";
-import { C, mincho, MONO, line, motion, fill, cut, unzoom } from "./eva.js";
+import { agents, spaces, focused, shared, setShared, run } from "herdr";
+import { C, mincho, MONO, LABEL, TONE, line, motion, fill, cut, unzoom } from "./eva.js";
 import { machine, formatBytes, countdown, powerSource } from "./machine.js";
 import { updateLabel } from "./update.js";
+import { target, nameSize, arrivals } from "./target.js";
 
 // Hundredths for the 活動限界 clock: one lap a second, run natively by frames().
 const CENTI = Array.from({ length: 50 }, (_, i) => `:${String(98 - i * 2).padStart(2, "0")}`);
@@ -14,7 +15,38 @@ const toggleSignal = () => setShared("eva.signal", !flowing());
 
 const PAD = 0.5, TRAVEL = 0.6, SPAN = 1 + TRAVEL + 2 * PAD;
 
-function signal(width, height) {
+// The title card over the field: 作戦区域, then the space's name over its status, agent and tab.
+// The ink veil dims the waves so the name reads; a narrow field drops the kanji.
+// What changed when you switch slides in from the left: one frame set back and clear, then home.
+function titleCard(w, view, cx) {
+  const next = target(focused(), agents(), spaces());
+  const { name, detail, status } = next;
+  const arriving = motion() && arrivals(view.target, next);
+  view.target = next;
+  if (arriving) {
+    view.arriving = arriving;
+    cx.timer.after(16, (cx) => { if (view.arriving === arriving) view.arriving = null; cx.notify(); });
+  }
+  const enter = (id, el) => {
+    const away = Boolean(view.arriving?.[id]);
+    const policy = { duration: away ? 0 : 320, easing: "ease-out" };
+    return el.id("title-" + id).relative().left(away ? -48 : 0).opacity(away ? 0 : 1).transition("left", policy).transition("opacity", policy);
+  };
+  const wide = w >= 420;
+  const room = w - 36 - (wide ? 62 : 0);
+  return h_flex().absolute().inset_0().px(18).gap(16).items_center().bg(C.ink + "99")
+    .when(wide, el => el
+      .child(v_flex().flex_none().gap(1).font_family(mincho()).font_weight(700).text_size(22).line_height(1.05).text_color(C.orange).child("作戦").child("区域"))
+      .child(div().w(2).h(52).flex_none().bg(C.orange)))
+    .child(v_flex().flex_1().min_w(0).overflow_hidden()
+      .child(enter("name", div()).min_w(0).truncate().font_weight(900).text_size(nameSize(name, room)).line_height(1.05).text_color(C.white).child(name))
+      .child(enter("detail", h_flex()).gap(8).items_center().min_w(0)
+        .when(Boolean(status), el => el.child(div().flex_none().px(5).h(16).flex().items_center().bg(TONE[status] ?? C.dim)
+          .font_family(mincho()).font_weight(700).text_size(10).line_height(1).text_color(C.ink).child(LABEL[status] ?? LABEL.idle)))
+        .child(div().min_w(0).truncate().font_family(MONO).text_size(9).line_height(1.2).text_color(C.muted).child(detail))));
+}
+
+function signal(width, height, view, cx) {
   const w = Math.max(100, width);
   const paths = [];
   for (const [index, color, phase, period] of [[0, C.orange, 0, 42000], [1, "#9a6bd6", 1.8, 57000]]) {
@@ -45,7 +77,7 @@ function signal(width, height) {
       paths.push(line([[x, height / 2 - 3], [x, height / 2 + 3]], C.dim, 0.7));
     }
   }
-  return div().relative().w_full().h(height).overflow_hidden().children(paths);
+  return div().relative().w_full().h(height).overflow_hidden().children(paths).child(titleCard(w, view, cx));
 }
 
 // Host readouts. Green while healthy, red past a threshold; "--" until the first poll lands.
@@ -131,7 +163,7 @@ function triad(working, blocked, standby, compact) {
     .child(cell(compact ? "IDLE" : "STANDBY", standby, center, bottom, C.orange));
 }
 
-export function commandDeck(view) {
+export function commandDeck(view, cx) {
   const list = agents();
   const working = list.filter(a => a.status === "working").length;
   const blocked = list.filter(a => a.status === "blocked").length;
@@ -174,7 +206,7 @@ export function commandDeck(view) {
             view.signalWidth = width;
             view.signalHeight = height;
             cx.notify();
-          }).child(signal(view.signalWidth, view.signalHeight)))
+          }).child(signal(view.signalWidth, view.signalHeight, view, cx)))
         .child(h_flex().h(10).flex_none().justify_between().text_size(8).font_family(MONO).text_color(C.dim)
           .children(["−4", "−2", "0", "+2", "+4"].map(label => div().child(label))))))
       .when(view.deckWidth < 560, el => el.child(div().flex_1()))
