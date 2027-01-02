@@ -1,9 +1,10 @@
 import { div, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, spaces, shared, setShared, run } from "herdr";
-import { C, mincho, MONO, line, motion, fill, cut, unzoom } from "./eva.js";
+import { agents, spaces, focused, shared, setShared, run } from "herdr";
+import { C, mincho, MONO, LABEL, TONE, line, motion, fill, cut, unzoom } from "./eva.js";
 import { machine, formatBytes, countdown, powerSource } from "./machine.js";
 import { updateLabel } from "./update.js";
+import { target, nameSize } from "./target.js";
 
 // Hundredths for the 活動限界 clock: one lap a second, run natively by frames().
 const CENTI = Array.from({ length: 50 }, (_, i) => `:${String(98 - i * 2).padStart(2, "0")}`);
@@ -13,6 +14,24 @@ const flowing = () => shared("eva.signal") !== false;
 const toggleSignal = () => setShared("eva.signal", !flowing());
 
 const PAD = 0.5, TRAVEL = 0.6, SPAN = 1 + TRAVEL + 2 * PAD;
+
+// The title card over the field: 作戦区域, then the space's name over its status, agent and tab.
+// The ink veil dims the waves so the name reads; a narrow field drops the kanji.
+function titleCard(w) {
+  const { name, detail, status } = target(focused(), agents(), spaces());
+  const wide = w >= 420;
+  const room = w - 36 - (wide ? 62 : 0);
+  return h_flex().absolute().inset_0().px(18).gap(16).items_center().bg(C.ink + "99")
+    .when(wide, el => el
+      .child(v_flex().flex_none().gap(1).font_family(mincho()).font_weight(700).text_size(22).line_height(1.05).text_color(C.orange).child("作戦").child("区域"))
+      .child(div().w(2).h(52).flex_none().bg(C.orange)))
+    .child(v_flex().flex_1().min_w(0)
+      .child(div().min_w(0).truncate().font_weight(900).text_size(nameSize(name, room)).line_height(1.05).text_color(C.white).child(name))
+      .child(h_flex().gap(8).items_center().min_w(0)
+        .when(Boolean(status), el => el.child(div().flex_none().px(5).h(16).flex().items_center().bg(TONE[status] ?? C.dim)
+          .font_family(mincho()).font_weight(700).text_size(10).line_height(1).text_color(C.ink).child(LABEL[status] ?? LABEL.idle)))
+        .child(div().min_w(0).truncate().font_family(MONO).text_size(9).line_height(1.2).text_color(C.muted).child(detail))));
+}
 
 function signal(width, height) {
   const w = Math.max(100, width);
@@ -45,7 +64,7 @@ function signal(width, height) {
       paths.push(line([[x, height / 2 - 3], [x, height / 2 + 3]], C.dim, 0.7));
     }
   }
-  return div().relative().w_full().h(height).overflow_hidden().children(paths);
+  return div().relative().w_full().h(height).overflow_hidden().children(paths).child(titleCard(w));
 }
 
 // Host readouts. Green while healthy, red past a threshold; "--" until the first poll lands.
